@@ -67,6 +67,7 @@ html, body {
 }
 .tag { color: var(--mute); font-size: 15px; margin-bottom: 4px; }
 h2 { font: 700 34px/1 var(--display); }
+.fs-tip { color: var(--mute); font-size: 13px; }
 .best, .status { color: var(--mute); font-size: 14px; min-height: 1.4em; }
 
 button {

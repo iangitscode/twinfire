@@ -33,8 +33,10 @@ const TITLE_SIDE = (p) => `
     <div class="row">
       <button data-act="guide">How to play</button>
       <button data-act="sound" data-sound></button>
+      <button data-act="fullscreen" data-fs></button>
     </div>
     <p class="best" data-best></p>
+    <p class="fs-tip" data-fstip>For fullscreen, use Share → Add to Home Screen</p>
   </div>`;
 
 const PAUSE_SIDE = (p) => `
@@ -44,6 +46,7 @@ const PAUSE_SIDE = (p) => `
     <div class="row">
       <button data-act="guide">How to play</button>
       <button data-act="sound" data-sound></button>
+      <button data-act="fullscreen" data-fs></button>
     </div>
     <button class="ghost" data-act="quit">Quit to title</button>
   </div>`;
@@ -74,8 +77,36 @@ function setMode(m) {
   refreshUI();
 }
 
+/* ---------- fullscreen ---------- */
+
+const fsSupported = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+
+async function toggleFullscreen() {
+  const el = document.documentElement;
+  try {
+    if (isFullscreen()) {
+      await (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.());
+    } else {
+      await (el.requestFullscreen?.({ navigationUI: 'hide' }) ?? el.webkitRequestFullscreen?.());
+      // The phone lies flat on a table, where auto-rotate flips at random.
+      // Lock the current orientation while fullscreen (Android only; ignored elsewhere).
+      try { await screen.orientation?.lock?.(screen.orientation.type); } catch { /* unsupported */ }
+    }
+  } catch { /* browser refused; nothing to do */ }
+}
+document.addEventListener('fullscreenchange', () => refreshUI());
+document.addEventListener('webkitfullscreenchange', () => refreshUI());
+
 function refreshUI() {
   ui.querySelectorAll('[data-sound]').forEach((b) => (b.textContent = audio.on ? 'Sound: on' : 'Sound: off'));
+  ui.querySelectorAll('[data-fs]').forEach((b) => {
+    b.hidden = !fsSupported || installed;
+    b.textContent = isFullscreen() ? 'Exit fullscreen' : 'Fullscreen';
+  });
+  // iPhone Safari has no fullscreen API for pages; point to the home-screen app instead.
+  ui.querySelectorAll('[data-fstip]').forEach((p) => (p.hidden = fsSupported || installed));
   ui.querySelectorAll('[data-best]').forEach((el) => {
     el.textContent = best.score ? `Best: ${best.score.toLocaleString()} · wave ${best.wave}` : 'No high score yet';
   });
@@ -113,6 +144,7 @@ ui.addEventListener('click', (e) => {
     else refreshUI();
   } else if (act === 'guide') openGuide(p);
   else if (act === 'sound') { setSound(!audio.on); refreshUI(); }
+  else if (act === 'fullscreen') toggleFullscreen();
   else if (act === 'resume') setMode('play');
   else if (act === 'quit') { game.reset(true); setMode('title'); }
 });
