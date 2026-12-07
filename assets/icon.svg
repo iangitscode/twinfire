@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="70%">
+      <stop offset="0" stop-color="#1a1f4f"/>
+      <stop offset="1" stop-color="#050816"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#3de8ff"/>
+      <stop offset="0.5" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ff9a3d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g fill="#fff" opacity="0.7">
+    <circle cx="96" cy="120" r="3"/><circle cx="410" cy="88" r="2.5"/><circle cx="430" cy="300" r="3"/>
+    <circle cx="70" cy="330" r="2"/><circle cx="360" cy="420" r="2.5"/><circle cx="150" cy="440" r="2"/>
+  </g>
+  <rect x="250" y="150" width="12" height="212" rx="6" fill="url(#beam)" opacity="0.9"/>
+  <!-- player 1 ship, pointing up -->
+  <g transform="translate(256 380) rotate(-90) scale(5.2)">
+    <path d="M16 0 L-10 -12 L-5 -4 L-8 0 L-5 4 L-10 12 Z" fill="#0a1026" stroke="#3de8ff" stroke-width="2.2" stroke-linejoin="round"/>
+    <ellipse cx="4" cy="0" rx="3.6" ry="2.4" fill="#3de8ff"/>
+  </g>
+  <!-- player 2 ship, pointing down -->
+  <g transform="translate(256 132) rotate(90) scale(5.2)">
+    <path d="M16 0 L-10 -12 L-5 -4 L-8 0 L-5 4 L-10 12 Z" fill="#0a1026" stroke="#ff9a3d" stroke-width="2.2" stroke-linejoin="round"/>
+    <ellipse cx="4" cy="0" rx="3.6" ry="2.4" fill="#ff9a3d"/>
+  </g>
+</svg>

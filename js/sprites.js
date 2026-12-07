@@ -1,0 +1,349 @@
+// Procedural vector sprites. Every draw function works around the origin;
+// the caller translates (and the sprite rotates itself where it has a facing).
+import { POWERUPS } from './powerups.js';
+import { TAU } from './util.js';
+
+export const PCOL = ['#3de8ff', '#ff9a3d'];
+export const ESHOT = '#ff3d7a';
+const HULL = '#0a1026';
+const EHULL = '#170a22';
+
+const glowCache = new Map();
+export function glowSprite(color) {
+  let c = glowCache.get(color);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, '#ffffff');
+  gr.addColorStop(0.16, color);
+  gr.addColorStop(0.42, color + '55');
+  gr.addColorStop(1, color + '00');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  glowCache.set(color, c);
+  return c;
+}
+
+function poly(ctx, pts) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+  ctx.closePath();
+}
+
+function hull(ctx, color, flash, lw = 2) {
+  ctx.fillStyle = flash ? '#4a3a66' : EHULL;
+  ctx.fill();
+  ctx.lineWidth = lw;
+  ctx.strokeStyle = flash ? '#ffffff' : color;
+  ctx.stroke();
+}
+
+export function heart(ctx, x, y, s, col) {
+  ctx.beginPath();
+  ctx.moveTo(x, y + s * 0.9);
+  ctx.bezierCurveTo(x - s * 1.7, y - s * 0.1, x - s * 0.7, y - s * 1.35, x, y - s * 0.4);
+  ctx.bezierCurveTo(x + s * 0.7, y - s * 1.35, x + s * 1.7, y - s * 0.1, x, y + s * 0.9);
+  ctx.fillStyle = col;
+  ctx.fill();
+}
+
+export function drawShip(ctx, color, ang, thrust) {
+  ctx.save();
+  ctx.rotate(ang);
+  if (thrust > 0.05) {
+    const fl = 5 + thrust * 9 + Math.random() * 4;
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.75;
+    poly(ctx, [-7, -4, -7 - fl, 0, -7, 4]);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    poly(ctx, [-7, -2, -7 - fl * 0.5, 0, -7, 2]);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  poly(ctx, [16, 0, -10, -12, -5, -4, -8, 0, -5, 4, -10, 12]);
+  ctx.fillStyle = HULL;
+  ctx.fill();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-3, -7);
+  ctx.lineTo(6, -2);
+  ctx.moveTo(-3, 7);
+  ctx.lineTo(6, 2);
+  ctx.lineWidth = 1.2;
+  ctx.globalAlpha = 0.6;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(4, 0, 3.6, 2.4, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Enemy sprites: (ctx, e, color, flash)
+export const DRAW = {
+  drone(ctx, e, c, f) {
+    const r = e.r;
+    ctx.rotate(e.ang);
+    poly(ctx, [r * 1.1, 0, -r * 0.8, -r * 0.85, -r * 0.3, 0, -r * 0.8, r * 0.85]);
+    hull(ctx, c, f);
+    ctx.fillStyle = f ? '#fff' : c;
+    ctx.beginPath();
+    ctx.arc(r * 0.2, 0, r * 0.2, 0, TAU);
+    ctx.fill();
+  },
+  mite(ctx, e, c, f) {
+    const r = e.r;
+    ctx.rotate(e.ang);
+    poly(ctx, [r * 1.2, 0, -r * 0.8, -r * 0.8, -r * 0.8, r * 0.8]);
+    hull(ctx, c, f, 1.6);
+  },
+  spitter(ctx, e, c, f) {
+    const r = e.r;
+    ctx.rotate(e.ang);
+    poly(ctx, [r, 0, r * 0.1, -r, -r * 0.75, -r * 0.45, -r * 0.75, r * 0.45, r * 0.1, r]);
+    hull(ctx, c, f);
+    ctx.fillStyle = f ? '#fff' : c;
+    ctx.beginPath();
+    ctx.arc(r * 0.15, 0, r * (0.22 + 0.25 * (e.charge || 0)), 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = EHULL;
+    ctx.beginPath();
+    ctx.arc(r * 0.25, 0, r * 0.1, 0, TAU);
+    ctx.fill();
+  },
+  lancer(ctx, e, c, f) {
+    const r = e.r;
+    ctx.rotate(e.ang);
+    poly(ctx, [r * 1.7, 0, -r * 0.4, -r * 0.5, -r * 0.9, -r * 0.95, -r * 0.7, 0, -r * 0.9, r * 0.95, -r * 0.4, r * 0.5]);
+    hull(ctx, c, f);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.3, 0);
+    ctx.lineTo(r * 1.1, 0);
+    ctx.strokeStyle = f ? '#fff' : c;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  },
+  blob(ctx, e, c, f) {
+    const r = e.r, n = 14;
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * TAU;
+      const rr = r * (1 + 0.09 * Math.sin(e.t * 5 + i * 1.7 + e.seed));
+      const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+    hull(ctx, c, f, 2.2);
+    ctx.fillStyle = f ? '#fff' : c;
+    for (let k = 0; k < 3; k++) {
+      const a = e.t * 0.8 + k * 2.094;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45, r * 0.17, 0, TAU);
+      ctx.fill();
+    }
+  },
+  pinwheel(ctx, e, c, f) {
+    const r = e.r;
+    ctx.rotate(e.ang);
+    for (let k = 0; k < 4; k++) {
+      ctx.rotate(Math.PI / 2);
+      poly(ctx, [r * 0.2, -r * 0.15, r * 1.05, -r * 0.45, r * 0.85, r * 0.3]);
+      hull(ctx, c, f, 1.8);
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (0.32 + 0.15 * (e.charge || 0)), 0, TAU);
+    ctx.fillStyle = f ? '#fff' : c;
+    ctx.fill();
+  },
+  sower(ctx, e, c, f) {
+    const r = e.r;
+    ctx.rotate(e.ang * 0.3);
+    const pts = [];
+    for (let k = 0; k < 6; k++) pts.push(Math.cos((k * TAU) / 6) * r, Math.sin((k * TAU) / 6) * r);
+    poly(ctx, pts);
+    hull(ctx, c, f);
+    ctx.fillStyle = f ? '#fff' : c;
+    for (let k = 0; k < 3; k++) {
+      const a = e.t * 2 + (k * TAU) / 3;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, 2.4, 0, TAU);
+      ctx.fill();
+    }
+  },
+  seer(ctx, e, c, f) {
+    const r = e.r;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    hull(ctx, c, f, 2.2);
+    ctx.rotate(e.ang);
+    ctx.beginPath();
+    ctx.ellipse(r * 0.25, 0, r * 0.55, r * 0.38, 0, 0, TAU);
+    ctx.fillStyle = f ? '#fff' : '#3a0d12';
+    ctx.fill();
+    const charging = e.ph === 'charge' || e.ph === 'fire';
+    ctx.beginPath();
+    ctx.arc(r * 0.35, 0, r * (charging ? 0.3 : 0.18), 0, TAU);
+    ctx.fillStyle = f ? '#fff' : c;
+    ctx.fill();
+  },
+  warden(ctx, e, c, f) {
+    const r = e.r;
+    ctx.save();
+    ctx.rotate(e.ang);
+    for (let k = 0; k < 8; k++) {
+      ctx.save();
+      ctx.rotate((k * TAU) / 8);
+      poly(ctx, [r * 0.85, -r * 0.12, r * 1.18, 0, r * 0.85, r * 0.12]);
+      hull(ctx, c, f, 1.6);
+      ctx.restore();
+    }
+    const pts = [];
+    for (let k = 0; k < 8; k++) pts.push(Math.cos((k * TAU) / 8 + 0.39) * r * 0.92, Math.sin((k * TAU) / 8 + 0.39) * r * 0.92);
+    poly(ctx, pts);
+    hull(ctx, c, f, 2.6);
+    ctx.restore();
+    ctx.save();
+    ctx.rotate(-e.ang * 1.6);
+    const ip = [];
+    for (let k = 0; k < 6; k++) ip.push(Math.cos((k * TAU) / 6) * r * 0.55, Math.sin((k * TAU) / 6) * r * 0.55);
+    poly(ctx, ip);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = f ? '#fff' : c;
+    ctx.stroke();
+    ctx.restore();
+    const pulse = 0.28 + 0.06 * Math.sin(e.t * 6) + 0.1 * (e.charge || 0);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * pulse, 0, TAU);
+    ctx.fillStyle = f ? '#fff' : e.rage ? '#ffffff' : c;
+    ctx.fill();
+  },
+};
+
+// Small icon glyphs, drawn "pointing up" inside a box of half-size s.
+export function glyph(ctx, kind, s, col) {
+  ctx.save();
+  ctx.strokeStyle = col;
+  ctx.fillStyle = col;
+  ctx.lineWidth = Math.max(1.4, s * 0.28);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  switch (kind) {
+    case 'spread':
+      ctx.moveTo(0, s * 0.8); ctx.lineTo(-s * 0.8, -s * 0.7);
+      ctx.moveTo(0, s * 0.8); ctx.lineTo(0, -s * 0.85);
+      ctx.moveTo(0, s * 0.8); ctx.lineTo(s * 0.8, -s * 0.7);
+      ctx.stroke();
+      break;
+    case 'rapid':
+      ctx.moveTo(-s * 0.7, s * 0.05); ctx.lineTo(0, -s * 0.65); ctx.lineTo(s * 0.7, s * 0.05);
+      ctx.moveTo(-s * 0.7, s * 0.75); ctx.lineTo(0, s * 0.05); ctx.lineTo(s * 0.7, s * 0.75);
+      ctx.stroke();
+      break;
+    case 'pierce':
+      ctx.moveTo(0, s * 0.9); ctx.lineTo(0, -s * 0.9);
+      ctx.moveTo(-s * 0.45, -s * 0.45); ctx.lineTo(0, -s * 0.9); ctx.lineTo(s * 0.45, -s * 0.45);
+      ctx.moveTo(-s * 0.75, s * 0.2); ctx.lineTo(s * 0.75, s * 0.2);
+      ctx.stroke();
+      break;
+    case 'shield':
+      ctx.moveTo(-s * 0.75, -s * 0.55);
+      ctx.lineTo(0, -s * 0.9);
+      ctx.lineTo(s * 0.75, -s * 0.55);
+      ctx.quadraticCurveTo(s * 0.7, s * 0.5, 0, s * 0.95);
+      ctx.quadraticCurveTo(-s * 0.7, s * 0.5, -s * 0.75, -s * 0.55);
+      ctx.stroke();
+      break;
+    case 'link':
+      ctx.arc(-s * 0.68, 0, s * 0.28, 0, TAU);
+      ctx.moveTo(s * 0.96, 0);
+      ctx.arc(s * 0.68, 0, s * 0.28, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.4, 0); ctx.lineTo(-s * 0.15, -s * 0.4); ctx.lineTo(s * 0.15, s * 0.4); ctx.lineTo(s * 0.4, 0);
+      ctx.stroke();
+      break;
+    case 'rate':
+      poly(ctx, [s * 0.25, -s, -s * 0.6, s * 0.15, -s * 0.05, s * 0.15, -s * 0.25, s, s * 0.6, -s * 0.15, s * 0.05, -s * 0.15]);
+      ctx.fill();
+      break;
+    case 'dmg':
+      poly(ctx, [0, -s, s * 0.28, -s * 0.28, s, 0, s * 0.28, s * 0.28, 0, s, -s * 0.28, s * 0.28, -s, 0, -s * 0.28, -s * 0.28]);
+      ctx.fill();
+      break;
+    case 'speed':
+      poly(ctx, [0, -s * 0.95, s * 0.65, s * 0.25, -s * 0.65, s * 0.25]);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.35, s * 0.55); ctx.lineTo(-s * 0.35, s * 0.95);
+      ctx.moveTo(s * 0.35, s * 0.55); ctx.lineTo(s * 0.35, s * 0.95);
+      ctx.stroke();
+      break;
+    case 'barrel':
+      ctx.moveTo(-s * 0.4, s * 0.85); ctx.lineTo(-s * 0.4, -s * 0.5);
+      ctx.moveTo(s * 0.4, s * 0.85); ctx.lineTo(s * 0.4, -s * 0.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-s * 0.4, -s * 0.85, s * 0.2, 0, TAU);
+      ctx.moveTo(s * 0.6, -s * 0.85);
+      ctx.arc(s * 0.4, -s * 0.85, s * 0.2, 0, TAU);
+      ctx.fill();
+      break;
+    case 'heart':
+      heart(ctx, 0, 0, s * 0.8, col);
+      break;
+    case 'dash':
+      ctx.moveTo(-s * 0.75, s * 0.1); ctx.lineTo(0, -s * 0.6); ctx.lineTo(s * 0.75, s * 0.1);
+      ctx.moveTo(-s * 0.75, s * 0.8); ctx.lineTo(0, s * 0.1); ctx.lineTo(s * 0.75, s * 0.8);
+      ctx.stroke();
+      break;
+    case 'nova':
+      ctx.arc(0, 0, s * 0.35, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const a = (k * TAU) / 8;
+        ctx.moveTo(Math.cos(a) * s * 0.6, Math.sin(a) * s * 0.6);
+        ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
+      }
+      ctx.stroke();
+      break;
+  }
+  ctx.restore();
+}
+
+export function drawPickup(ctx, kind) {
+  const P = POWERUPS[kind];
+  if (kind === 'heart') {
+    heart(ctx, 0, 1, 10, P.color);
+    heart(ctx, 0, 0.5, 5, '#ffd0de');
+    return;
+  }
+  ctx.fillStyle = HULL;
+  ctx.lineWidth = 2;
+  if (P.cls === 'perm') {
+    ctx.save();
+    ctx.rotate(Math.PI / 4);
+    ctx.beginPath();
+    ctx.rect(-9, -9, 18, 18);
+    ctx.fill();
+    ctx.strokeStyle = '#ffd84a';
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    ctx.beginPath();
+    ctx.arc(0, 0, 11, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = P.color;
+    ctx.stroke();
+  }
+  glyph(ctx, kind, 6, P.color);
+}

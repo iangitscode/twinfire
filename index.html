@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050816">
+<meta name="description" content="Twinfire: a co-op space shooter for two players on one phone, face to face.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Twinfire">
+<title>Twinfire</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="sa"></div>
+<div id="ui"></div>
+
+<div id="guide" hidden>
+  <header class="ghead">
+    <h2>How to play</h2>
+    <button data-close>Close</button>
+  </header>
+  <div class="gscroll">
+    <section>
+      <h3>The idea</h3>
+      <p>Twinfire is co-op. Lay the phone flat on the table between you. Each of you owns the control strip on your side, and your ship matches its colour. Enemies stream in from the edges in waves. You share one pool of lives and one score, so cover each other.</p>
+      <div class="ships"><canvas data-ship="0" width="112" height="112"></canvas><canvas data-ship="1" width="112" height="112"></canvas></div>
+    </section>
+
+    <section>
+      <h3>Controls</h3>
+      <dl class="ctl">
+        <dt>Joystick</dt>
+        <dd>Put your thumb anywhere on the left part of your strip and drag. The stick appears under your thumb and follows it if you drift.</dd>
+        <dt>Auto-fire</dt>
+        <dd>Your ship fires on its own at the closest enemy. Your job is to move.</dd>
+        <dt>Dash</dt>
+        <dd>A quick burst in the direction you're moving. You can't be hurt while dashing, and ramming an enemy deals heavy damage. Recharges in <span data-cd-dash></span> s.</dd>
+        <dt>Nova</dt>
+        <dd>A shockwave around your ship that erases enemy bullets, defuses mines, shoves enemies back and damages them. Recharges in <span data-cd-nova></span> s.</dd>
+        <dt>Pause</dt>
+        <dd>The two bars at the top right of your strip. Switching apps pauses too.</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h3>Lives and score</h3>
+      <p>You start with <span data-lives></span> shared lives and can hold up to <span data-maxlives></span>. Getting hit by an enemy or any enemy attack costs one, then you blink for two seconds and can't be hurt again. Run out and it's game over for both of you.</p>
+      <p>Every enemy you destroy scores points for the team. Clearing a wave adds a bonus of 50 × the wave number. A Warden boss arrives every fifth wave.</p>
+    </section>
+
+    <section>
+      <h3>Enemies</h3>
+      <div class="cards" data-enemies></div>
+    </section>
+
+    <section>
+      <h3>Power-ups</h3>
+      <p>Destroyed enemies sometimes drop power-ups. Fly over one to take it. Round ones are temporary. Gold diamonds are permanent upgrades that last the rest of the game. Both kinds go to whoever grabs them, so talk about who needs what. Shared ones help both of you.</p>
+      <div class="cards" data-powerups></div>
+    </section>
+
+    <section>
+      <h3>Tips</h3>
+      <ul>
+        <li>Split up. Each ship covers its own half and you won't block each other's shots.</li>
+        <li>Link beam is strongest when you stretch it across the arena and sweep it through a crowd.</li>
+        <li>Save Nova for the Warden's bullet rings or a mine field.</li>
+        <li>Dash through a Lancer's line instead of running along it.</li>
+        <li>On a computer: player 1 uses WASD, Q and E. Player 2 uses the arrow keys, K and L.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+:root {
+  --p1: #3de8ff;
+  --p2: #ff9a3d;
+  --bg: #050816;
+  --panel: #0c1430;
+  --line: #24305e;
+  --ink: #e8eeff;
+  --mute: #8a96c0;
+  --display: "Chakra Petch", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; margin: 0; min-width: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+#cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+#sa {
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+#ui { position: fixed; inset: 0; pointer-events: none; }
+.screen { position: absolute; inset: 0; pointer-events: auto; background: rgba(5, 8, 22, 0.5); }
+#scr-pause, #scr-over { background: rgba(5, 8, 22, 0.8); }
+[hidden] { display: none !important; }
+
+/* A side panel covers one player's half of the screen and is rotated to face them. */
+.side {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.6vmin, 14px);
+  padding: 16px 20px calc(16px + var(--edge, 0px));
+  text-align: center;
+}
+.side.p0 { --pc: var(--p1); }
+.side.p1 { --pc: var(--p2); }
+
+.logo {
+  font: 700 clamp(44px, 13vmin, 76px)/0.95 var(--display);
+  letter-spacing: -0.01em;
+  background: linear-gradient(90deg, var(--p1), #ffffff 50%, var(--p2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.tag { color: var(--mute); font-size: 15px; margin-bottom: 4px; }
+h2 { font: 700 34px/1 var(--display); }
+.best, .status { color: var(--mute); font-size: 14px; min-height: 1.4em; }
+
+button {
+  font: 600 16px/1.1 var(--display);
+  color: var(--ink);
+  background: #10193b;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 16px;
+  min-height: 46px;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button:active { transform: scale(0.97); }
+button:focus-visible { outline: 2px solid var(--pc, var(--p1)); outline-offset: 2px; }
+.big {
+  font-size: 22px;
+  min-width: min(260px, 80%);
+  padding: 16px 26px;
+  border: 2px solid var(--pc);
+  color: var(--pc);
+  background: color-mix(in srgb, var(--pc) 12%, #0b1230);
+}
+.big.on { background: var(--pc); color: #06101e; }
+.ghost { background: transparent; border-color: transparent; color: var(--mute); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+.final { font: 700 56px/1 var(--display); color: var(--pc); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.final .nb { font-size: 14px; color: #ffd84a; letter-spacing: 0.02em; }
+.sum { color: var(--ink); max-width: 30ch; font-size: 15px; }
+
+/* How-to-play panel: fills the screen, rotated toward whoever opened it. */
+#guide {
+  position: fixed;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  z-index: 10;
+  background: #070c20;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--edge, 0px);
+  --pc: var(--p1);
+  container-type: inline-size;
+}
+.ghead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  background: #0a1128;
+}
+.ghead h2 { font-size: 26px; }
+.gscroll { flex: 1; overflow-y: auto; padding: 4px 18px 28px; touch-action: none; }
+.gscroll section { padding: 18px 0; border-bottom: 1px solid #141d42; }
+.gscroll section:last-child { border-bottom: 0; }
+.gscroll h3 { font: 700 20px/1.2 var(--display); margin-bottom: 8px; color: #ffffff; }
+.gscroll p, .gscroll li, .gscroll dd { color: #c3cbea; font-size: 15px; max-width: 64ch; }
+.gscroll p + p { margin-top: 8px; }
+.gscroll ul { padding-left: 20px; display: grid; gap: 6px; }
+.ctl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; }
+.ctl dt { font: 600 15px/1.5 var(--display); color: var(--p1); }
+.ships { display: flex; gap: 8px; margin-top: 8px; }
+.ships canvas { width: 56px; height: 56px; }
+.cards { display: grid; gap: 10px; margin-top: 10px; }
+.card {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 10px 12px;
+  background: #0c1430;
+  border: 1px solid #18224a;
+  border-radius: 12px;
+}
+.card canvas { width: 56px; height: 56px; }
+.card h4 { font: 700 17px/1.2 var(--display); }
+.card .meta { color: var(--mute); font-size: 13px; margin: 2px 0 4px; }
+.card p { font-size: 14px; }
+@container (min-width: 640px) {
+  .cards { grid-template-columns: 1fr 1fr; }
+}
