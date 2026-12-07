@@ -227,6 +227,136 @@ export const DRAW = {
   },
 };
 
+Object.assign(DRAW, {
+  brood(ctx, e, c, f) {
+    const r = e.r;
+    if (e.shielded) {
+      // Hex shield bubble; brightens when shots bounce off it.
+      ctx.save();
+      ctx.rotate(-e.ang);
+      const pts = [];
+      for (let k = 0; k < 6; k++) pts.push(Math.cos((k * TAU) / 6) * (r + 22), Math.sin((k * TAU) / 6) * (r + 22));
+      poly(ctx, pts);
+      ctx.fillStyle = c + (e.deflect > 0 ? '30' : '14');
+      ctx.fill();
+      ctx.lineWidth = e.deflect > 0 ? 3 : 1.6;
+      ctx.strokeStyle = e.deflect > 0 ? '#ffffff' : c + '99';
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.rotate(e.ang);
+    for (let k = 0; k < 7; k++) {
+      const a = (k * TAU) / 7;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78, r * 0.32 * (1 + 0.08 * Math.sin(e.t * 4 + k)), 0, TAU);
+      hull(ctx, c, f, 1.6);
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.7, 0, TAU);
+    hull(ctx, c, f, 2.4);
+    ctx.beginPath();
+    for (let k = 0; k < 3; k++) {
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, r * 0.4, (k * TAU) / 3 + e.t, (k * TAU) / 3 + e.t + 0.7);
+      ctx.closePath();
+    }
+    ctx.fillStyle = f ? '#fff' : c;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (0.14 + 0.1 * (e.charge || 0)), 0, TAU);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  },
+  pod(ctx, e, c, f) {
+    const r = e.r;
+    ctx.rotate(e.ang);
+    poly(ctx, [r * 1.3, 0, r * 0.3, -r * 0.9, -r * 0.8, -r * 0.5, -r * 0.8, r * 0.5, r * 0.3, r * 0.9]);
+    hull(ctx, c, f, 1.8);
+    ctx.fillStyle = f ? '#fff' : c;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.3, 0, TAU);
+    ctx.fill();
+  },
+  egg(ctx, e, c, f) {
+    const r = e.r, k = e.charge || 0;
+    const wob = k > 0.6 ? Math.sin(e.t * 40) * 0.15 * k : 0;
+    ctx.rotate(wob);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.85, r * 1.1, 0, 0, TAU);
+    hull(ctx, c, f, 1.8);
+    ctx.globalAlpha = 0.3 + 0.7 * k;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.5, -r * 0.2);
+    ctx.lineTo(-r * 0.1, r * 0.1);
+    ctx.lineTo(r * 0.2, -r * 0.3);
+    ctx.lineTo(r * 0.55, 0);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  },
+  gemini(ctx, e, c, f) {
+    const r = e.r;
+    ctx.save();
+    ctx.rotate(e.ang);
+    for (let k = 0; k < 2; k++) {
+      ctx.rotate(Math.PI / 4 * k);
+      poly(ctx, [0, -r * 1.15, r * 0.42, 0, 0, r * 1.15, -r * 0.42, 0]);
+      hull(ctx, c, f, 2);
+      ctx.rotate(Math.PI / 2);
+      poly(ctx, [0, -r * 1.15, r * 0.42, 0, 0, r * 1.15, -r * 0.42, 0]);
+      hull(ctx, c, f, 2);
+    }
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.45, 0, TAU);
+    hull(ctx, c, f, 2.4);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (0.18 + 0.12 * (e.charge || 0)), 0, TAU);
+    ctx.fillStyle = e.rage ? '#ffffff' : c;
+    ctx.fill();
+  },
+  overseer(ctx, e, c, f) {
+    const r = e.r;
+    // Lashes
+    ctx.save();
+    ctx.rotate(e.t * 0.2);
+    for (let k = 0; k < 12; k++) {
+      ctx.rotate(TAU / 12);
+      poly(ctx, [r * 0.95, -r * 0.08, r * 1.3, 0, r * 0.95, r * 0.08]);
+      hull(ctx, c, f, 1.4);
+    }
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    ctx.fillStyle = f ? '#4a3a66' : '#1a1230';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = f ? '#ffffff' : c;
+    ctx.stroke();
+    // Iris and pupil look toward the target
+    const beaming = !!e.beams;
+    const lx = Math.cos(e.ang) * r * 0.3, ly = Math.sin(e.ang) * r * 0.3;
+    ctx.beginPath();
+    ctx.arc(lx, ly, r * 0.55, 0, TAU);
+    ctx.fillStyle = beaming ? '#ff3a3a' : e.rage ? '#ff7a3a' : '#c23a5a';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(lx, ly, r * 0.55, 0, TAU);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffd0d0';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(lx * 1.15, ly * 1.15, r * (beaming ? 0.14 : 0.24 + 0.08 * (e.charge || 0)), 0, TAU);
+    ctx.fillStyle = beaming ? '#ffffff' : '#08040f';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(lx - r * 0.18, ly - r * 0.2, r * 0.08, 0, TAU);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  },
+});
+
 // Small icon glyphs, drawn "pointing up" inside a box of half-size s.
 export function glyph(ctx, kind, s, col) {
   ctx.save();

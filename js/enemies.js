@@ -44,7 +44,7 @@ export const TYPES = {
     update(e, g, dt) { homeIn(e, g, dt, 2.4); },
   },
   mite: {
-    name: 'Mite', color: '#ff7a95', r: 6, hp: 1, score: 5, cost: 1, minWave: 99, weight: 0, drop: 0.02, kamikaze: true,
+    name: 'Mite', color: '#ff7a95', r: 6, hp: 1, score: 5, cost: 1, minWave: 99, weight: 0, drop: 0.02, kamikaze: true, minion: 'Hatches from Blobs and eggs',
     desc: 'A Blob fragment. Small, fast and twitchy.',
     init(e) { e.spd = 120; },
     update(e, g, dt) { homeIn(e, g, dt, 3.6); },
@@ -177,11 +177,10 @@ export const TYPES = {
     },
   },
   warden: {
-    name: 'Warden', color: '#ff3df0', r: 36, hp: 160, score: 500, cost: 99, minWave: 5, weight: 0, drop: 0, boss: true,
-    desc: 'Boss of every fifth wave. Cycles through bullet rings, Gnat swarms, homing orbs (you can shoot those down) and aimed volleys. Gets faster below half health.',
+    name: 'Warden', color: '#ff3df0', r: 36, hp: 220, score: 500, cost: 99, minWave: 99, weight: 0, drop: 0, boss: true,
+    desc: 'Cycles through bullet rings, Gnat swarms, homing orbs (you can shoot those down) and aimed volleys. Gets faster below half health.',
     init(e, g) {
-      const k = Math.max(0, Math.floor(g.wave / 5) - 1);
-      e.hp = e.maxHp = 220 * (1 + 0.65 * k);
+      bossHp(e, g, 220);
       e.ph = 'enter'; e.cd = 1.5; e.pat = 0; e.acts = [];
     },
     update(e, g, dt) {
@@ -195,8 +194,7 @@ export const TYPES = {
       e.b += dt;
       e.x = cx + Math.sin(e.b * 0.45) * g.VW * 0.22;
       e.y = cy + Math.sin(e.b * 0.31) * g.VH * 0.1;
-      for (const a of e.acts) { a.d -= dt; if (a.d <= 0) a.fn(); }
-      e.acts = e.acts.filter((a) => a.d > 0);
+      runActs(e, dt);
       e.cd -= dt;
       e.charge = clamp(1 - e.cd / 0.6, 0, 1);
       if (e.cd <= 0) {
@@ -206,7 +204,264 @@ export const TYPES = {
       }
     },
   },
+
+  brood: {
+    name: 'Broodmother', color: '#9dff3d', r: 34, hp: 160, score: 600, cost: 99, minWave: 99, weight: 0, drop: 0, boss: true,
+    desc: 'Guarded by four orbiting pods and shielded while any of them survive. Break the pods, then hit her before they regrow. Lays eggs that hatch into Mites and sprays slow spores.',
+    init(e, g) {
+      bossHp(e, g, 160);
+      e.ph = 'enter'; e.cd = 2.5; e.pat = 0; e.orbit = 0; e.regrow = 0; e.pods = [];
+      growPods(e, g);
+    },
+    update(e, g, dt) {
+      e.rage = e.hp < e.maxHp / 2;
+      e.orbit += dt * (e.rage ? 1.1 : 0.7);
+      e.ang += dt * 0.3;
+      e.pods = e.pods.filter((p) => !p.dead);
+      e.shielded = e.pods.length > 0;
+      if (!e.shielded) {
+        e.regrow += dt;
+        if (e.regrow > (e.rage ? 8 : 11)) { e.regrow = 0; growPods(e, g); }
+      }
+      if (e.ph === 'enter') {
+        if (moveTo(e, g.VW / 2, g.VH / 2, 60, dt)) { e.ph = 'fight'; [e.ax, e.ay] = anchor(g, 110); }
+        return;
+      }
+      if (moveTo(e, e.ax, e.ay, 26, dt)) [e.ax, e.ay] = anchor(g, 110);
+      e.cd -= dt;
+      e.charge = clamp(1 - e.cd / 0.6, 0, 1);
+      if (e.cd <= 0) {
+        BROOD_PATTERNS[e.pat % BROOD_PATTERNS.length](e, g, e.rage);
+        e.pat++;
+        e.cd = e.rage ? 2.6 : 3.4;
+      }
+    },
+  },
+  pod: {
+    name: 'Brood pod', color: '#9dff3d', r: 9, hp: 5, score: 20, cost: 99, minWave: 99, weight: 0, drop: 0.06, minion: 'Guards the Broodmother',
+    desc: 'Orbits the Broodmother and spits at you. While any pod is alive she takes no damage.',
+    init(e) { e.cd = rand(1.5, 3); },
+    update(e, g, dt) {
+      const m = e.mom;
+      if (!m || m.dead) { g.kill(e, -1); return; }
+      const a = m.orbit + (e.slot * TAU) / 4;
+      e.x = m.x + Math.cos(a) * (m.r + 42);
+      e.y = m.y + Math.sin(a) * (m.r + 42);
+      e.ang = a;
+      if (m.ph === 'enter') return;
+      e.cd -= dt;
+      if (e.cd <= 0) {
+        const s = near(g, e);
+        if (s) g.eshot(e.x, e.y, aimAt(e, s), 140);
+        e.cd = rand(2.6, 3.6);
+      }
+    },
+  },
+  egg: {
+    name: 'Egg', color: '#9dff3d', r: 8, hp: 3, score: 5, cost: 99, minWave: 99, weight: 0, drop: 0, minion: 'Laid by the Broodmother',
+    desc: 'Hatches into three Mites after a few seconds. Pop it before it cracks.',
+    init(e) { e.hatch = 3.2; },
+    update(e, g, dt) {
+      if (e.tx !== undefined) moveTo(e, e.tx, e.ty, 150, dt);
+      e.hatch -= dt;
+      e.charge = clamp(1 - e.hatch / 3.2, 0, 1);
+      if (e.hatch <= 0) {
+        for (let k = 0; k < 3; k++) g.spawnAt('mite', e.x, e.y).ang = (k * TAU) / 3;
+        g.kill(e, -1);
+      }
+    },
+  },
+
+  gemini: {
+    name: 'Gemini', color: '#ff5fa2', r: 24, hp: 130, score: 350, cost: 99, minWave: 99, weight: 0, drop: 0, boss: true,
+    desc: 'Twin bosses circling the arena, joined by an energy beam that sweeps through the middle. Destroy one and the other revives it at half health after 6 seconds, so finish them close together.',
+    init(e, g) {
+      bossHp(e, g, 130);
+      e.cd = rand(1.5, 2.5);
+      const mate = g.enemies.find((o) => o.type === 'gemini' && !o.dead && !o.twin);
+      if (mate) {
+        e.twin = mate;
+        mate.twin = e;
+        e.pair = mate.pair;
+        e.side = 1 - mate.side;
+        e.color = mate.color === GEMINI_COLORS[0] ? GEMINI_COLORS[1] : GEMINI_COLORS[0];
+      } else {
+        e.pair = { a: rand(0, TAU), ph: 'idle', pt: 3, tick: -1 };
+        e.side = 0;
+        e.color = GEMINI_COLORS[0];
+      }
+    },
+    update(e, g, dt) {
+      const tw = e.twin && !e.twin.dead ? e.twin : null;
+      e.rage = !tw || e.hp < e.maxHp / 2;
+      e.ang += dt * (e.rage ? 2.4 : 1.2);
+      // Revive a fallen twin if it isn't avenged in time.
+      if (e.ghost) {
+        e.ghost.t -= dt;
+        if (e.ghost.t <= 0) {
+          const n = g.spawnAt('gemini', e.ghost.x, e.ghost.y);
+          n.hp = n.maxHp * 0.5;
+          e.ghost = null;
+          g.text(n.x, n.y, 'Revived!', n.color, 0, 1.4, 16);
+          g.text(n.x, n.y, 'Revived!', n.color, 1, 1.4, 16);
+          g.sound('wave');
+        }
+      }
+      // The pair shares one clock; whichever twin updates first advances it.
+      const P = e.pair;
+      if (P.tick !== g.t) {
+        P.tick = g.t;
+        P.a += dt * (e.rage ? 0.55 : 0.35);
+        P.pt -= dt;
+        if (P.pt <= 0) {
+          if (P.ph === 'idle') { P.ph = 'warn'; P.pt = 1.1; }
+          else if (P.ph === 'warn') { P.ph = 'on'; P.pt = 3.2; g.sound('laser'); }
+          else { P.ph = 'idle'; P.pt = 2.8; }
+        }
+      }
+      const a = P.a + e.side * Math.PI;
+      moveTo(e, g.VW / 2 + Math.cos(a) * g.VW * 0.34, g.VH / 2 + Math.sin(a) * g.VH * 0.32, 150, dt);
+      if (tw && P.ph === 'on' && e.side === 0) g.beamSeg(e.x, e.y, tw.x, tw.y, 5);
+      if (!g.inside(e)) return;
+      e.cd -= dt;
+      e.charge = clamp(1 - e.cd / 0.4, 0, 1);
+      if (e.cd <= 0) {
+        if (tw) {
+          const s = near(g, e);
+          if (s) for (const da of [-0.18, 0, 0.18]) g.eshot(e.x, e.y, aimAt(e, s) + da, 150);
+          e.cd = e.rage ? 1.5 : 2.2;
+        } else {
+          g.ring(e.x, e.y, 12, 120, e.ang);
+          e.cd = 1.3;
+        }
+      }
+    },
+    onDeath(e, g) {
+      const tw = e.twin;
+      if (tw && !tw.dead) {
+        tw.twin = null;
+        tw.ghost = { x: e.x, y: e.y, t: 6, max: 6 };
+        g.text(tw.x, tw.y, 'Kill the other twin!', '#ffffff', 0, 1.8, 15);
+        g.text(tw.x, tw.y, 'Kill the other twin!', '#ffffff', 1, 1.8, 15);
+      }
+    },
+  },
+
+  overseer: {
+    name: 'Overseer', color: '#e8e8ff', r: 38, hp: 260, score: 800, cost: 99, minWave: 99, weight: 0, drop: 0, boss: true,
+    desc: 'A giant eye that sweeps the arena with laser beams. Dashed lines show where the beams will start; circle away from the sweep or dash through it. Also summons Seers and fires bullet rings with one gap.',
+    init(e, g) {
+      bossHp(e, g, 260);
+      e.ph = 'enter'; e.cd = 2; e.pat = 0; e.acts = []; e.beams = null;
+    },
+    update(e, g, dt) {
+      const cx = g.VW / 2, cy = g.VH / 2;
+      e.rage = e.hp < e.maxHp / 2;
+      if (e.ph === 'enter') {
+        if (moveTo(e, cx, cy, 60, dt)) { e.ph = 'fight'; e.b = 0; }
+        return;
+      }
+      e.b += dt;
+      e.x = cx + Math.sin(e.b * 0.3) * g.VW * 0.12;
+      e.y = cy + Math.cos(e.b * 0.23) * g.VH * 0.06;
+      runActs(e, dt);
+      const B = e.beams;
+      if (B) {
+        B.t += dt;
+        if (B.t >= B.warn) {
+          B.off += B.spin * dt;
+          for (let k = 0; k < B.n; k++) g.beam(e.x, e.y, B.base + B.off + (k * TAU) / B.n, 6);
+        }
+        if (B.t >= B.warn + B.dur) e.beams = null;
+        return;
+      }
+      const s = near(g, e);
+      if (s) e.ang = turnTo(e.ang, aimAt(e, s), 2.5 * dt);
+      e.cd -= dt;
+      e.charge = clamp(1 - e.cd / 0.6, 0, 1);
+      if (e.cd <= 0) {
+        OVERSEER_PATTERNS[e.pat % OVERSEER_PATTERNS.length](e, g, e.rage);
+        e.pat++;
+        e.cd = e.rage ? 2.0 : 2.8;
+      }
+    },
+  },
 };
+
+const GEMINI_COLORS = ['#ff5fa2', '#8a8cff'];
+
+function bossHp(e, g, base) {
+  const k = Math.max(0, Math.floor(g.wave / 5) - 1);
+  e.hp = e.maxHp = base * (1 + 0.5 * k);
+}
+
+function runActs(e, dt) {
+  for (const a of e.acts) { a.d -= dt; if (a.d <= 0) a.fn(); }
+  e.acts = e.acts.filter((a) => a.d > 0);
+}
+
+function growPods(e, g) {
+  for (let k = 0; k < 4; k++) {
+    const p = g.spawnAt('pod', e.x, e.y);
+    p.mom = e;
+    p.slot = k;
+    e.pods.push(p);
+  }
+}
+
+const BROOD_PATTERNS = [
+  (e, g, rage) => {
+    const n = rage ? 3 : 2;
+    for (let k = 0; k < n && g.enemies.length < 24; k++) {
+      const a = rand(0, TAU), d = rand(70, 120);
+      const egg = g.spawnAt('egg', e.x, e.y);
+      egg.tx = clamp(e.x + Math.cos(a) * d, 20, g.VW - 20);
+      egg.ty = clamp(e.y + Math.sin(a) * d, 20, g.VH - 20);
+    }
+  },
+  (e, g, rage) => {
+    for (const s of g.ships) {
+      const a = Math.atan2(s.y - e.y, s.x - e.x);
+      const spread = rage ? 4 : 3;
+      for (let k = -spread; k <= spread; k++) g.eshot(e.x, e.y, a + k * 0.16, 90 + Math.abs(k) * 8, { r: 5.5 });
+    }
+  },
+];
+
+const OVERSEER_PATTERNS = [
+  (e, g, rage) => {
+    e.beams = { n: rage ? 3 : 2, base: e.ang + Math.PI / 2, off: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (rage ? 0.95 : 0.75), t: 0, warn: 1.2, dur: 2.6 };
+  },
+  (e, g, rage) => {
+    const rings = rage ? 2 : 1;
+    for (let r = 0; r < rings; r++) {
+      e.acts.push({
+        d: r * 0.55,
+        fn: () => {
+          const n = 28, gap = Math.floor(Math.random() * n);
+          for (let k = 0; k < n; k++) {
+            const off = (k - gap + n) % n;
+            if (off <= 2 || off >= n - 2) continue;
+            g.eshot(e.x, e.y, (k * TAU) / n, 110);
+          }
+        },
+      });
+    }
+  },
+  (e, g) => {
+    const seers = g.enemies.filter((o) => o.type === 'seer' && !o.dead).length;
+    for (let k = seers; k < 2; k++) g.spawn('seer');
+  },
+  (e, g, rage) => {
+    e.beams = { n: rage ? 4 : 3, base: rand(0, TAU), off: 0, spin: (Math.random() < 0.5 ? -1 : 1) * 0.6, t: 0, warn: 1.3, dur: 2.4 };
+  },
+  (e, g, rage) => {
+    const volleys = rage ? 4 : 3;
+    for (let v = 0; v < volleys; v++) {
+      e.acts.push({ d: v * 0.25, fn: () => { for (const s of g.ships) g.eshot(e.x, e.y, Math.atan2(s.y - e.y, s.x - e.x), 230); } });
+    }
+  },
+];
 
 const WARDEN_PATTERNS = [
   (e, g, rage) => {
@@ -242,14 +497,22 @@ const WARDEN_PATTERNS = [
   },
 ];
 
+// Bosses take turns on every fifth wave, then the cycle repeats tougher.
+export const BOSS_ORDER = ['warden', 'brood', 'gemini', 'overseer'];
+export const bossFor = (n) => BOSS_ORDER[(Math.floor(n / 5) - 1) % BOSS_ORDER.length];
+
 // Wave recipes. Edge 0/1 = the long sides between the players, 2/3 = the players' own ends.
 export function buildWave(n) {
   const q = [];
   const edge = () => (Math.random() < 0.78 ? Math.floor(Math.random() * 2) : 2 + Math.floor(Math.random() * 2));
   let at = 2.2;
   if (n % 5 === 0) {
-    q.push({ type: 'warden', at: 2.4, edge: Math.floor(Math.random() * 2) });
-    const escorts = 2 + Math.floor(n / 5) * 2;
+    const boss = bossFor(n), side = Math.floor(Math.random() * 2);
+    q.push({ type: boss, at: 2.4, edge: side });
+    if (boss === 'gemini') q.push({ type: boss, at: 2.4, edge: 1 - side });
+    // Bosses that summon their own minions get fewer escorts.
+    const summons = boss === 'brood' || boss === 'overseer';
+    const escorts = (summons ? 1 : 2) + Math.floor(n / 5) * (summons ? 1 : 2);
     for (let i = 0; i < escorts; i++) q.push({ type: i % 3 === 2 && n >= 10 ? 'spitter' : 'drone', at: 6 + i * 2.2, edge: edge() });
     return q.sort((a, b) => a.at - b.at);
   }

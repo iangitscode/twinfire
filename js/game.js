@@ -1,5 +1,5 @@
 // Game simulation. World units: the short side of the arena is 400 units.
-import { TYPES, buildWave } from './enemies.js';
+import { TYPES, buildWave, bossFor } from './enemies.js';
 import { POWERUPS, PERM_KINDS } from './powerups.js';
 import { PCOL } from './sprites.js';
 import { sfx, buzz } from './audio.js';
@@ -151,7 +151,11 @@ export class Game {
 
   beam(x, y, a, w) {
     const bx = x + Math.cos(a) * 2000, by = y + Math.sin(a) * 2000;
-    for (const s of this.ships) if (segDist(s.x, s.y, x, y, bx, by) < s.r + w) this.hurt(s);
+    this.beamSeg(x, y, bx, by, w);
+  }
+
+  beamSeg(ax, ay, bx, by, w) {
+    for (const s of this.ships) if (segDist(s.x, s.y, ax, ay, bx, by) < s.r + w) this.hurt(s);
   }
 
   /* ---------- waves ---------- */
@@ -163,7 +167,7 @@ export class Game {
     this.qt = 0;
     let sub = '';
     if (n === 1) sub = 'Drag to fly. Your ship fires on its own.';
-    else if (n % 5 === 0) sub = 'Boss: the Warden';
+    else if (n % 5 === 0) sub = `Boss: ${TYPES[bossFor(n)].name}`;
     else {
       const fresh = Object.values(TYPES).find((t) => t.minWave === n && t.weight);
       if (fresh) sub = `New enemy: ${fresh.name}`;
@@ -344,6 +348,7 @@ export class Game {
       const T = TYPES[e.type];
       e.t += dt;
       e.flash = Math.max(0, e.flash - dt);
+      if (e.deflect) e.deflect = Math.max(0, e.deflect - dt);
       T.update(e, this, dt);
       if (e.dead) continue;
       for (const s of this.ships) {
@@ -367,6 +372,10 @@ export class Game {
 
   hit(e, dmg, owner) {
     if (e.dead) return;
+    if (e.shielded) {
+      e.deflect = 0.12;
+      return;
+    }
     e.hp -= dmg;
     e.flash = 0.06;
     if (e.hp <= 0) this.kill(e, owner);
@@ -376,14 +385,20 @@ export class Game {
     if (e.dead) return;
     e.dead = true;
     const T = TYPES[e.type];
+    const col = e.color || T.color;
     if (owner >= 0 && !this.demo) {
       const pts = T.boss ? T.score * Math.max(1, Math.floor(this.wave / 5)) : T.score;
       this.score += pts;
       this.ships[owner].kills++;
-      this.text(e.x, e.y, '+' + pts, T.color, owner, 0.9, T.boss ? 24 : 13);
+      this.text(e.x, e.y, '+' + pts, col, owner, 0.9, T.boss ? 24 : 13);
     }
-    this.boom(e.x, e.y, T.color, T.boss ? 120 : 8 + e.r * 1.4, T.boss ? 280 : 150);
-    if (T.boss) {
+    this.boom(e.x, e.y, col, T.boss ? 120 : 8 + e.r * 1.4, T.boss ? 280 : 150);
+    // Rewards wait until the last boss of the wave is down (Gemini comes in pairs).
+    const lastBoss = T.boss && !this.enemies.some((o) => !o.dead && TYPES[o.type].boss);
+    if (T.boss && !lastBoss) {
+      this.sound('bigboom');
+      this.shake = 14;
+    } else if (T.boss) {
       this.sound('bigboom');
       this.shake = 18;
       buzz(220);

@@ -181,9 +181,11 @@ function drawWorld(ctx, g) {
       }
       ctx.globalAlpha = 1;
     }
+    const col = e.color || T.color;
+    drawBossFx(ctx, g, e, col);
     ctx.save();
     ctx.translate(e.x, e.y);
-    DRAW[e.type](ctx, e, T.color, e.flash > 0);
+    DRAW[e.type](ctx, e, col, e.flash > 0);
     ctx.restore();
     if (T.boss) {
       ctx.lineWidth = 4;
@@ -191,7 +193,7 @@ function drawWorld(ctx, g) {
       ctx.beginPath();
       ctx.arc(e.x, e.y, e.r + 12, 0, TAU);
       ctx.stroke();
-      ctx.strokeStyle = T.color;
+      ctx.strokeStyle = col;
       ctx.beginPath();
       ctx.arc(e.x, e.y, e.r + 12, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, e.hp / e.maxHp));
       ctx.stroke();
@@ -306,6 +308,81 @@ function drawWorld(ctx, g) {
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
+}
+
+function laser(ctx, x1, y1, x2, y2, core, glow) {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [w, c] of [[18, glow], [8, core], [3, '#ffffff']]) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = w;
+    line(ctx, x1, y1, x2, y2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// Boss-specific telegraphs and effects, drawn under the boss sprite.
+function drawBossFx(ctx, g, e, col) {
+  if (e.type === 'gemini') {
+    const tw = e.twin;
+    if (tw && !tw.dead && e.side === 0 && e.pair.ph !== 'idle') {
+      if (e.pair.ph === 'warn') {
+        ctx.strokeStyle = '#ffffff';
+        ctx.globalAlpha = Math.sin(g.t * 30) > 0 ? 0.7 : 0.25;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 8]);
+        line(ctx, e.x, e.y, tw.x, tw.y);
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      } else {
+        laser(ctx, e.x, e.y, tw.x, tw.y, col, 'rgba(160,120,255,0.3)');
+      }
+    }
+    if (e.ghost) {
+      const k = e.ghost.t / e.ghost.max;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.35;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(e.ghost.x, e.ghost.y, 24, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.9;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(e.ghost.x, e.ghost.y, 24, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k));
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+  if (e.type === 'overseer' && e.beams) {
+    const B = e.beams, firing = B.t >= B.warn;
+    for (let k = 0; k < B.n; k++) {
+      const a = B.base + B.off + (k * TAU) / B.n;
+      const x2 = e.x + Math.cos(a) * 1500, y2 = e.y + Math.sin(a) * 1500;
+      if (firing) {
+        laser(ctx, e.x, e.y, x2, y2, '#ff5a5a', 'rgba(255,42,42,0.3)');
+      } else {
+        ctx.strokeStyle = '#ff3a3a';
+        ctx.globalAlpha = 0.25 + 0.6 * (B.t / B.warn) * (Math.sin(g.t * 30) > 0 ? 1 : 0.5);
+        ctx.lineWidth = 2;
+        ctx.setLineDash([12, 8]);
+        line(ctx, e.x, e.y, x2, y2);
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+  if (e.type === 'brood') {
+    for (const p of e.pods) {
+      if (p.dead) continue;
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = 0.25;
+      ctx.lineWidth = 1.5;
+      line(ctx, e.x, e.y, p.x, p.y);
+      ctx.globalAlpha = 1;
+    }
+  }
 }
 
 // Text drawn upright for player i, centred on screen point (sx, sy).

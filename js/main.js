@@ -2,7 +2,7 @@ import { Game, DASH_CD, NOVA_CD, START_LIVES, MAX_LIVES } from './game.js';
 import { Input } from './input.js';
 import { computeLayout, readSafeArea, placePanel } from './layout.js';
 import { render, buildBackground } from './render.js';
-import { TYPES } from './enemies.js';
+import { TYPES, BOSS_ORDER } from './enemies.js';
 import { POWERUPS } from './powerups.js';
 import { DRAW, drawPickup, drawShip, PCOL } from './sprites.js';
 import { audio, unlockAudio, setSound, sfx } from './audio.js';
@@ -188,12 +188,19 @@ function openGuide(p) {
 guide.querySelector('[data-close]').addEventListener('click', () => (guide.hidden = true));
 
 function buildGuideCards() {
+  const when = (k, t) => {
+    if (t.boss) {
+      const first = (BOSS_ORDER.indexOf(k) + 1) * 5;
+      return `Boss · waves ${first}, ${first + 20}, ${first + 40}…`;
+    }
+    return t.minion || `From wave ${t.minWave}`;
+  };
   const enemies = Object.entries(TYPES).map(([k, t]) => `
     <div class="card">
       <canvas data-enemy="${k}" width="112" height="112"></canvas>
       <div>
         <h4 style="color:${t.color}">${t.name}</h4>
-        <p class="meta">${t.boss ? 'Boss' : t.minWave > 50 ? 'Spawned by Blobs' : `From wave ${t.minWave}`} · ${t.score} pts</p>
+        <p class="meta">${when(k, t)} · ${t.score} pts</p>
         <p>${t.desc}</p>
       </div>
     </div>`).join('');
@@ -221,7 +228,7 @@ function buildGuideCards() {
       const T = TYPES[c.dataset.enemy];
       const scale = Math.min(1.6, 20 / T.r);
       g.scale(scale, scale);
-      const e = { r: T.r, t: 0.6, seed: 1, ang: -Math.PI / 2, charge: 0.5, ph: 'charge', rage: false };
+      const e = { r: T.r, t: 0.6, seed: 1, ang: -Math.PI / 2, charge: 0.5, ph: 'charge', rage: false, pods: [] };
       DRAW[c.dataset.enemy](g, e, T.color, false);
     } else if (c.dataset.pickup) {
       g.scale(1.6, 1.6);
