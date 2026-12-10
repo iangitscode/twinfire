@@ -140,6 +140,8 @@ export class Game {
       ang: Math.atan2(this.VH / 2 - y, this.VW / 2 - x),
     };
     T.init?.(e, this);
+    e.hp *= this.m.ehp;
+    e.maxHp *= this.m.ehp;
     this.enemies.push(e);
     return e;
   }

@@ -38,19 +38,19 @@ function keepIn(e, g) {
 
 export const TYPES = {
   drone: {
-    name: 'Gnat', color: '#ff4060', r: 9, hp: 1, score: 10, cost: 1, minWave: 1, weight: 5, drop: 0.04, kamikaze: true,
+    name: 'Gnat', color: '#ff4060', r: 9, hp: 1, score: 10, cost: 1, minWave: 1, weight: 5, drop: 0.02, kamikaze: true,
     desc: 'Swarms straight at the nearest ship and explodes on contact. Weak alone, nasty in packs.',
     init(e, g) { e.spd = Math.min(135, 72 + g.wave * 3) * rand(0.9, 1.1); },
     update(e, g, dt) { homeIn(e, g, dt, 2.4); },
   },
   mite: {
-    name: 'Mite', color: '#ff7a95', r: 6, hp: 1, score: 5, cost: 1, minWave: 99, weight: 0, drop: 0.02, kamikaze: true, minion: 'Hatches from Blobs and eggs',
+    name: 'Mite', color: '#ff7a95', r: 6, hp: 1, score: 5, cost: 1, minWave: 99, weight: 0, drop: 0.01, kamikaze: true, minion: 'Hatches from Blobs and eggs',
     desc: 'A Blob fragment. Small, fast and twitchy.',
     init(e) { e.spd = 120; },
     update(e, g, dt) { homeIn(e, g, dt, 3.6); },
   },
   spitter: {
-    name: 'Spitter', color: '#ff4fd8', r: 12, hp: 3, score: 25, cost: 2, minWave: 2, weight: 3, drop: 0.1,
+    name: 'Spitter', color: '#ff4fd8', r: 12, hp: 3, score: 25, cost: 2, minWave: 2, weight: 3, drop: 0.05,
     desc: 'Hovers at range and spits aimed shots. Its eye swells just before it fires.',
     init(e, g) { [e.ax, e.ay] = anchor(g, 50); e.cd = rand(1.4, 2.4); e.rt = rand(2, 4); },
     update(e, g, dt) {
@@ -72,7 +72,7 @@ export const TYPES = {
     },
   },
   lancer: {
-    name: 'Lancer', color: '#ffd23f', r: 11, hp: 3, score: 30, cost: 2, minWave: 3, weight: 3, drop: 0.12,
+    name: 'Lancer', color: '#ffd23f', r: 11, hp: 3, score: 30, cost: 2, minWave: 3, weight: 3, drop: 0.06,
     desc: 'Flashes a dashed line at a ship, locks on, then charges along it. Step off the line.',
     init(e, g) { [e.ax, e.ay] = anchor(g, 60); e.ph = 'move'; e.pt = 0; },
     update(e, g, dt) {
@@ -98,7 +98,7 @@ export const TYPES = {
     },
   },
   blob: {
-    name: 'Blob', color: '#6dff6d', r: 16, hp: 5, score: 30, cost: 3, minWave: 4, weight: 2, drop: 0.12,
+    name: 'Blob', color: '#6dff6d', r: 16, hp: 5, score: 30, cost: 3, minWave: 4, weight: 2, drop: 0.06,
     desc: 'Slow and tough. Pops into three Mites when destroyed.',
     init(e) { e.spd = 34; },
     update(e, g, dt) {
@@ -115,7 +115,7 @@ export const TYPES = {
     },
   },
   pinwheel: {
-    name: 'Pinwheel', color: '#a56bff', r: 15, hp: 7, score: 40, cost: 3, minWave: 6, weight: 2, drop: 0.15,
+    name: 'Pinwheel', color: '#a56bff', r: 15, hp: 7, score: 40, cost: 3, minWave: 6, weight: 2, drop: 0.075,
     desc: 'Parks itself and fires spinning rings of bullets. Its core glows before each ring. Slip through the gaps.',
     init(e, g) { [e.ax, e.ay] = anchor(g, 70); e.cd = 2; e.k = 0; },
     update(e, g, dt) {
@@ -132,7 +132,7 @@ export const TYPES = {
     },
   },
   sower: {
-    name: 'Sower', color: '#d4ff3a', r: 13, hp: 5, score: 40, cost: 3, minWave: 7, weight: 2, drop: 0.15,
+    name: 'Sower', color: '#d4ff3a', r: 13, hp: 5, score: 40, cost: 3, minWave: 7, weight: 2, drop: 0.075,
     desc: 'Wanders around laying mines. A mine blows up after a few seconds, or sooner if a ship gets close. Shoot mines to defuse them.',
     init(e, g) { [e.ax, e.ay] = anchor(g, 40); e.cd = 1.5; },
     update(e, g, dt) {
@@ -144,7 +144,7 @@ export const TYPES = {
     },
   },
   seer: {
-    name: 'Seer', color: '#ff2a2a', r: 12, hp: 4, score: 50, cost: 4, minWave: 8, weight: 1.5, drop: 0.18,
+    name: 'Seer', color: '#ff2a2a', r: 12, hp: 4, score: 50, cost: 4, minWave: 8, weight: 1.5, drop: 0.09,
     desc: 'Hugs the walls and charges a laser. The red sight line tracks you, then freezes a moment before the beam fires.',
     init(e, g) { this.pick(e, g); e.ph = 'move'; e.pt = 0; },
     pick(e, g) {
@@ -185,7 +185,7 @@ export const TYPES = {
     },
     update(e, g, dt) {
       const cx = g.VW / 2, cy = g.VH / 2;
-      e.rage = e.hp < e.maxHp / 2;
+      e.rage = e.hp < e.maxHp * rageAt(e);
       e.ang += dt * (e.rage ? 1.2 : 0.6);
       if (e.ph === 'enter') {
         if (moveTo(e, cx, cy, 70, dt)) { e.ph = 'fight'; e.b = 0; }
@@ -200,7 +200,7 @@ export const TYPES = {
       if (e.cd <= 0) {
         WARDEN_PATTERNS[e.pat % WARDEN_PATTERNS.length](e, g, e.rage);
         e.pat++;
-        e.cd = e.rage ? 2.1 : 3.0;
+        e.cd = (e.rage ? 2.1 : 3.0) * pace(e);
       }
     },
   },
@@ -214,14 +214,14 @@ export const TYPES = {
       growPods(e, g);
     },
     update(e, g, dt) {
-      e.rage = e.hp < e.maxHp / 2;
-      e.orbit += dt * (e.rage ? 1.1 : 0.7);
+      e.rage = e.hp < e.maxHp * rageAt(e);
+      e.orbit += dt * (e.rage ? 1.1 : 0.7) * (1 + 0.1 * e.fury);
       e.ang += dt * 0.3;
       e.pods = e.pods.filter((p) => !p.dead);
       e.shielded = e.pods.length > 0;
       if (!e.shielded) {
         e.regrow += dt;
-        if (e.regrow > (e.rage ? 8 : 11)) { e.regrow = 0; growPods(e, g); }
+        if (e.regrow > (e.rage ? 8 : 11) * pace(e)) { e.regrow = 0; growPods(e, g); }
       }
       if (e.ph === 'enter') {
         if (moveTo(e, g.VW / 2, g.VH / 2, 60, dt)) { e.ph = 'fight'; [e.ax, e.ay] = anchor(g, 110); }
@@ -233,12 +233,12 @@ export const TYPES = {
       if (e.cd <= 0) {
         BROOD_PATTERNS[e.pat % BROOD_PATTERNS.length](e, g, e.rage);
         e.pat++;
-        e.cd = e.rage ? 2.6 : 3.4;
+        e.cd = (e.rage ? 2.6 : 3.4) * pace(e);
       }
     },
   },
   pod: {
-    name: 'Brood pod', color: '#9dff3d', r: 9, hp: 5, score: 20, cost: 99, minWave: 99, weight: 0, drop: 0.06, minion: 'Guards the Broodmother',
+    name: 'Brood pod', color: '#9dff3d', r: 9, hp: 5, score: 20, cost: 99, minWave: 99, weight: 0, drop: 0.03, minion: 'Guards the Broodmother',
     desc: 'Orbits the Broodmother and spits at you. While any pod is alive she takes no damage.',
     init(e) { e.cd = rand(1.5, 3); },
     update(e, g, dt) {
@@ -252,8 +252,8 @@ export const TYPES = {
       e.cd -= dt;
       if (e.cd <= 0) {
         const s = near(g, e);
-        if (s) g.eshot(e.x, e.y, aimAt(e, s), 140);
-        e.cd = rand(2.6, 3.6);
+        if (s) g.eshot(e.x, e.y, aimAt(e, s), 140 * zip(m));
+        e.cd = rand(2.6, 3.6) * pace(m);
       }
     },
   },
@@ -293,13 +293,14 @@ export const TYPES = {
     },
     update(e, g, dt) {
       const tw = e.twin && !e.twin.dead ? e.twin : null;
-      e.rage = !tw || e.hp < e.maxHp / 2;
+      e.rage = !tw || e.hp < e.maxHp * rageAt(e);
       e.ang += dt * (e.rage ? 2.4 : 1.2);
       // Revive a fallen twin if it isn't avenged in time.
       if (e.ghost) {
         e.ghost.t -= dt;
         if (e.ghost.t <= 0) {
           const n = g.spawnAt('gemini', e.ghost.x, e.ghost.y);
+          n.fury = e.fury;
           n.hp = n.maxHp * 0.5;
           e.ghost = null;
           g.text(n.x, n.y, 'Revived!', n.color, 0, 1.4, 16);
@@ -311,12 +312,12 @@ export const TYPES = {
       const P = e.pair;
       if (P.tick !== g.t) {
         P.tick = g.t;
-        P.a += dt * (e.rage ? 0.55 : 0.35);
+        P.a += dt * (e.rage ? 0.55 : 0.35) * (1 + 0.1 * e.fury);
         P.pt -= dt;
         if (P.pt <= 0) {
           if (P.ph === 'idle') { P.ph = 'warn'; P.pt = 1.1; }
           else if (P.ph === 'warn') { P.ph = 'on'; P.pt = 3.2; g.sound('laser'); }
-          else { P.ph = 'idle'; P.pt = 2.8; }
+          else { P.ph = 'idle'; P.pt = 2.8 * pace(e); }
         }
       }
       const a = P.a + e.side * Math.PI;
@@ -328,11 +329,12 @@ export const TYPES = {
       if (e.cd <= 0) {
         if (tw) {
           const s = near(g, e);
-          if (s) for (const da of [-0.18, 0, 0.18]) g.eshot(e.x, e.y, aimAt(e, s) + da, 150);
-          e.cd = e.rage ? 1.5 : 2.2;
+          const w = 1 + more(e, 0.5, 2);
+          if (s) for (let k = -w; k <= w; k++) g.eshot(e.x, e.y, aimAt(e, s) + k * 0.18, 150 * zip(e));
+          e.cd = (e.rage ? 1.5 : 2.2) * pace(e);
         } else {
-          g.ring(e.x, e.y, 12, 120, e.ang);
-          e.cd = 1.3;
+          g.ring(e.x, e.y, 12 + 2 * more(e), 120 * zip(e), e.ang);
+          e.cd = 1.3 * pace(e);
         }
       }
     },
@@ -356,7 +358,7 @@ export const TYPES = {
     },
     update(e, g, dt) {
       const cx = g.VW / 2, cy = g.VH / 2;
-      e.rage = e.hp < e.maxHp / 2;
+      e.rage = e.hp < e.maxHp * rageAt(e);
       if (e.ph === 'enter') {
         if (moveTo(e, cx, cy, 60, dt)) { e.ph = 'fight'; e.b = 0; }
         return;
@@ -382,7 +384,7 @@ export const TYPES = {
       if (e.cd <= 0) {
         OVERSEER_PATTERNS[e.pat % OVERSEER_PATTERNS.length](e, g, e.rage);
         e.pat++;
-        e.cd = e.rage ? 2.0 : 2.8;
+        e.cd = (e.rage ? 2.0 : 2.8) * pace(e);
       }
     },
   },
@@ -390,10 +392,21 @@ export const TYPES = {
 
 const GEMINI_COLORS = ['#ff5fa2', '#8a8cff'];
 
+// The nth boss fight (waves 5, 10, 15…) gets n× base health and a fury level
+// of n-1 that makes its attacks come faster, with more and quicker bullets.
 function bossHp(e, g, base) {
-  const k = Math.max(0, Math.floor(g.wave / 5) - 1);
-  e.hp = e.maxHp = base * (1 + 0.5 * k);
+  const n = Math.max(1, Math.floor(g.wave / 5));
+  e.hp = e.maxHp = base * n;
+  e.fury = n - 1;
 }
+// Attack cooldown multiplier: about 18% shorter per fury level, never below 40%.
+const pace = (e) => Math.max(0.4, 1 / (1 + 0.22 * (e.fury || 0)));
+// Bullet speed multiplier.
+const zip = (e) => 1 + 0.07 * Math.min(e.fury || 0, 6);
+// Extra bullets/minions per attack, capped so late loops stay readable.
+const more = (e, per = 1, cap = 4) => Math.min(cap, Math.floor((e.fury || 0) * per));
+// Rage (the "below half health" phase) starts earlier as fury rises, up to 80%.
+const rageAt = (e) => Math.min(0.8, 0.5 + 0.1 * (e.fury || 0));
 
 function runActs(e, dt) {
   for (const a of e.acts) { a.d -= dt; if (a.d <= 0) a.fn(); }
@@ -411,7 +424,7 @@ function growPods(e, g) {
 
 const BROOD_PATTERNS = [
   (e, g, rage) => {
-    const n = rage ? 3 : 2;
+    const n = (rage ? 3 : 2) + more(e, 0.5, 2);
     for (let k = 0; k < n && g.enemies.length < 34; k++) {
       const a = rand(0, TAU), d = rand(70, 120);
       const egg = g.spawnAt('egg', e.x, e.y);
@@ -422,18 +435,18 @@ const BROOD_PATTERNS = [
   (e, g, rage) => {
     for (const s of g.ships) {
       const a = Math.atan2(s.y - e.y, s.x - e.x);
-      const spread = rage ? 4 : 3;
-      for (let k = -spread; k <= spread; k++) g.eshot(e.x, e.y, a + k * 0.16, 90 + Math.abs(k) * 8, { r: 5.5 });
+      const spread = (rage ? 4 : 3) + more(e, 0.5, 2);
+      for (let k = -spread; k <= spread; k++) g.eshot(e.x, e.y, a + k * 0.16, (90 + Math.abs(k) * 8) * zip(e), { r: 5.5 });
     }
   },
 ];
 
 const OVERSEER_PATTERNS = [
   (e, g, rage) => {
-    e.beams = { n: rage ? 3 : 2, base: e.ang + Math.PI / 2, off: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (rage ? 0.95 : 0.75), t: 0, warn: 1.2, dur: 2.6 };
+    e.beams = { n: (rage ? 3 : 2) + more(e, 0.34, 2), base: e.ang + Math.PI / 2, off: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (rage ? 0.95 : 0.75) * (1 + 0.08 * e.fury), t: 0, warn: 1.2, dur: 2.6 };
   },
   (e, g, rage) => {
-    const rings = rage ? 2 : 1;
+    const rings = (rage ? 2 : 1) + more(e, 0.5, 2);
     for (let r = 0; r < rings; r++) {
       e.acts.push({
         d: r * 0.55,
@@ -442,7 +455,7 @@ const OVERSEER_PATTERNS = [
           for (let k = 0; k < n; k++) {
             const off = (k - gap + n) % n;
             if (off <= 2 || off >= n - 2) continue;
-            g.eshot(e.x, e.y, (k * TAU) / n, 110);
+            g.eshot(e.x, e.y, (k * TAU) / n, 110 * zip(e));
           }
         },
       });
@@ -450,46 +463,47 @@ const OVERSEER_PATTERNS = [
   },
   (e, g) => {
     const seers = g.enemies.filter((o) => o.type === 'seer' && !o.dead).length;
-    for (let k = seers; k < 2; k++) g.spawn('seer');
+    for (let k = seers; k < 2 + more(e, 0.5, 2); k++) g.spawn('seer');
   },
   (e, g, rage) => {
-    e.beams = { n: rage ? 4 : 3, base: rand(0, TAU), off: 0, spin: (Math.random() < 0.5 ? -1 : 1) * 0.6, t: 0, warn: 1.3, dur: 2.4 };
+    e.beams = { n: (rage ? 4 : 3) + more(e, 0.34, 2), base: rand(0, TAU), off: 0, spin: (Math.random() < 0.5 ? -1 : 1) * 0.6 * (1 + 0.08 * e.fury), t: 0, warn: 1.3, dur: 2.4 };
   },
   (e, g, rage) => {
-    const volleys = rage ? 4 : 3;
+    const volleys = (rage ? 4 : 3) + more(e);
     for (let v = 0; v < volleys; v++) {
-      e.acts.push({ d: v * 0.25, fn: () => { for (const s of g.ships) g.eshot(e.x, e.y, Math.atan2(s.y - e.y, s.x - e.x), 230); } });
+      e.acts.push({ d: v * 0.25, fn: () => { for (const s of g.ships) g.eshot(e.x, e.y, Math.atan2(s.y - e.y, s.x - e.x), 230 * zip(e)); } });
     }
   },
 ];
 
 const WARDEN_PATTERNS = [
   (e, g, rage) => {
-    for (let k = 0; k < 3; k++) e.acts.push({ d: k * 0.35, fn: () => g.ring(e.x, e.y, rage ? 18 : 14, 115, e.ang + k * 0.12) });
+    const waves = 3 + more(e, 0.5, 2);
+    for (let k = 0; k < waves; k++) e.acts.push({ d: k * 0.35, fn: () => g.ring(e.x, e.y, (rage ? 18 : 14) + 2 * more(e), 115 * zip(e), e.ang + k * 0.12) });
   },
   (e, g, rage) => {
-    const n = rage ? 4 : 3;
+    const n = (rage ? 4 : 3) + more(e);
     for (let k = 0; k < n && g.enemies.length < 32; k++) {
       const m = g.spawnAt('drone', e.x, e.y);
       m.ang = e.ang + (k * TAU) / n;
     }
   },
   (e, g, rage) => {
-    const n = rage ? 6 : 4;
+    const n = (rage ? 6 : 4) + more(e);
     for (let k = 0; k < n; k++) {
       const a = e.ang + (k * TAU) / n;
-      g.eshot(e.x + Math.cos(a) * e.r, e.y + Math.sin(a) * e.r, a, 80, { homing: 1.5, hp: 2, r: 7, life: 7 });
+      g.eshot(e.x + Math.cos(a) * e.r, e.y + Math.sin(a) * e.r, a, 80 * zip(e), { homing: 1.5 + 0.15 * more(e), hp: 2, r: 7, life: 7 });
     }
   },
   (e, g, rage) => {
-    const volleys = rage ? 2 : 1;
+    const volleys = (rage ? 2 : 1) + more(e, 0.5, 2);
     for (let v = 0; v < volleys; v++) {
       e.acts.push({
         d: v * 0.5,
         fn: () => {
           for (const s of g.ships) {
             const a = Math.atan2(s.y - e.y, s.x - e.x);
-            for (let k = -2; k <= 2; k++) g.eshot(e.x, e.y, a + k * 0.2, 165);
+            for (let k = -2; k <= 2; k++) g.eshot(e.x, e.y, a + k * 0.2, 165 * zip(e));
           }
         },
       });

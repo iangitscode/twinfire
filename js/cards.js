@@ -56,9 +56,9 @@ export const CARDS = {
     apply: (g, s) => { s.m.split = 1; },
   },
   ricochet: {
-    name: 'Ricochet', cat: 'gun', scope: 'you', rarity: 'common', icon: 'bounce', color: '#5dffea', max: 2,
-    desc: 'Your shots bounce off the arena walls once more.',
-    apply: (g, s) => { s.m.bounce++; s.m.range *= 1.3; },
+    name: 'Ricochet', cat: 'gun', scope: 'you', rarity: 'common', icon: 'bounce', color: '#5dffea', max: 1,
+    desc: 'Your shots bounce off a wall once, then vanish at the next one.',
+    apply: (g, s) => { s.m.bounce = 1; },
   },
   lucky: {
     name: 'Lucky Shot', cat: 'gun', scope: 'you', rarity: 'common', icon: 'crit', color: '#ffe066', max: 2,
