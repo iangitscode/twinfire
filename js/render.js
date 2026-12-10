@@ -471,16 +471,16 @@ function drawFooter(ctx, g, L, input, i, hud) {
   ctx.fillRect(0, 0, f.Lw, 2);
   if (!hud) return;
 
-  // Shared status strip: lives, score, wave, pause
+  // Shared status strip: lives and score on the left, wave and pause on the
+  // right; the ability buttons take the middle.
   ctx.textBaseline = 'middle';
   heart(ctx, 17, 15, 6.5, '#ff5d8f');
   ctx.font = `700 15px ${FONT}`;
   ctx.fillStyle = '#e8eeff';
   ctx.textAlign = 'left';
   ctx.fillText('×' + g.lives, 28, 16);
-  ctx.textAlign = 'center';
-  ctx.font = `700 18px ${FONT}`;
-  ctx.fillText(g.score.toLocaleString(), f.Lw / 2, 16);
+  ctx.font = `700 16px ${FONT}`;
+  ctx.fillText(g.score.toLocaleString(), 54, 16);
   ctx.textAlign = 'right';
   ctx.font = `600 13px ${FONT}`;
   ctx.fillStyle = '#8a96c0';
@@ -492,7 +492,7 @@ function drawFooter(ctx, g, L, input, i, hud) {
 
   // Joystick
   const st = input.sticks[i], active = st.id !== null;
-  const bx = active ? st.ox : f.jx, by = active ? st.oy : f.jy;
+  const bx = active ? st.ox : f.jxs[input.side[i]], by = active ? st.oy : f.jy;
   ctx.beginPath();
   ctx.arc(bx, by, f.jr, 0, TAU);
   ctx.fillStyle = 'rgba(255,255,255,0.035)';
@@ -515,6 +515,11 @@ function drawFooter(ctx, g, L, input, i, hud) {
     const max = b.key === 'dash' ? s.dashMax || DASH_CD : s.novaMax || NOVA_CD;
     const ready = cd <= 0;
     const pressed = input.press[i][b.key] || 0;
+    // Dark backing so the button reads clearly where it overlaps the playfield.
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, TAU);
+    ctx.fillStyle = 'rgba(8, 13, 32, 0.8)';
+    ctx.fill();
     ctx.beginPath();
     ctx.arc(b.x, b.y, b.r * (1 - pressed * 0.3), 0, TAU);
     ctx.fillStyle = ready ? rgba(col, 0.18 + pressed) : 'rgba(255,255,255,0.04)';
@@ -545,10 +550,11 @@ function drawFooter(ctx, g, L, input, i, hud) {
   // Buff row: timed buffs with a draining ring, permanent upgrades with their level
   let x = f.Lw - 26;
   const y = f.hud + 14;
+  const stop = f.buttons[1].x + f.buttons[1].r + 14; // don't run under the Nova button
   ctx.font = `700 11px ${FONT}`;
   ctx.textAlign = 'left';
   for (const k of PERM_KINDS) {
-    if (!s.perm[k]) continue;
+    if (!s.perm[k] || x < stop) continue;
     glyphAt(ctx, k, x - 4, y, 6, POWERUPS[k].color);
     ctx.fillStyle = '#e8eeff';
     ctx.fillText(s.perm[k], x + 4, y + 2);
@@ -556,7 +562,7 @@ function drawFooter(ctx, g, L, input, i, hud) {
   }
   for (const k of TEMP_KINDS) {
     const left = s.temp[k];
-    if (left <= 0) continue;
+    if (left <= 0 || x < stop) continue;
     const P = POWERUPS[k];
     ctx.lineWidth = 2;
     ctx.strokeStyle = rgba(P.color, 0.25);
@@ -570,7 +576,7 @@ function drawFooter(ctx, g, L, input, i, hud) {
     glyphAt(ctx, k, x, y, 5, P.color);
     x -= 26;
   }
-  if (g.link > 0) {
+  if (g.link > 0 && x >= stop) {
     glyphAt(ctx, 'link', x, y, 7, '#ffffff');
   }
 }

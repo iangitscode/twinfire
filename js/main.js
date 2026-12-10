@@ -68,6 +68,7 @@ const OVER_SIDE = (p) => `
     <p class="sum" data-sum></p>
     <button class="big" data-act="ready" data-ready>Play again</button>
     <p class="status" data-status></p>
+    <button data-act="share" data-share>Share score</button>
     <button class="ghost" data-act="quit">Title screen</button>
   </div>`;
 
@@ -94,18 +95,27 @@ const fsSupported = !!(document.fullscreenEnabled || document.webkitFullscreenEn
 const installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
 const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 
-async function toggleFullscreen() {
+async function enterFullscreen() {
   const el = document.documentElement;
   try {
-    if (isFullscreen()) {
-      await (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.());
-    } else {
-      await (el.requestFullscreen?.({ navigationUI: 'hide' }) ?? el.webkitRequestFullscreen?.());
-      // The phone lies flat on a table, where auto-rotate flips at random.
-      // Lock the current orientation while fullscreen (Android only; ignored elsewhere).
-      try { await screen.orientation?.lock?.(screen.orientation.type); } catch { /* unsupported */ }
-    }
+    await (el.requestFullscreen?.({ navigationUI: 'hide' }) ?? el.webkitRequestFullscreen?.());
+    // The phone lies flat on a table, where auto-rotate flips at random.
+    // Lock the current orientation while fullscreen (Android only; ignored elsewhere).
+    try { await screen.orientation?.lock?.(screen.orientation.type); } catch { /* unsupported */ }
   } catch { /* browser refused; nothing to do */ }
+}
+
+async function toggleFullscreen() {
+  if (!isFullscreen()) return enterFullscreen();
+  try { await (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.()); } catch { /* ignore */ }
+}
+
+// Go fullscreen when a game starts (the tap that starts it counts as the
+// required user gesture). This hides Safari's toolbars on iPad, and on Android
+// puts the browser in immersive mode, where a swipe from the edge only peeks
+// the system bars instead of pulling down the notification shade.
+function autoFullscreen() {
+  if (fsSupported && !installed && !isFullscreen() && matchMedia('(pointer: coarse)').matches) enterFullscreen();
 }
 document.addEventListener('fullscreenchange', () => refreshUI());
 document.addEventListener('webkitfullscreenchange', () => refreshUI());
@@ -133,6 +143,41 @@ function refreshUI() {
   });
 }
 
+/* ---------- share score ---------- */
+
+const GAME_URL = 'https://iangitscode.github.io/twinfire/';
+
+function shareText() {
+  return `🚀 We scored ${game.score.toLocaleString()} on wave ${game.wave} in Twinfire! Can you beat us? 🎮\n${GAME_URL}`;
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Older browsers, or no clipboard permission: copy via a hidden text box.
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { /* unsupported */ }
+    ta.remove();
+    return ok;
+  }
+}
+
+async function shareScore(btn) {
+  const ok = await copyText(shareText());
+  sfx('pop');
+  btn.textContent = ok ? 'Copied! 📋✨' : 'Copy failed 😢';
+  clearTimeout(btn._t);
+  btn._t = setTimeout(() => (btn.textContent = 'Share score'), 1800);
+}
+
 function fillGameOver() {
   ui.querySelectorAll('#scr-over .side').forEach((side) => {
     const p = +side.dataset.p;
@@ -156,12 +201,14 @@ ui.addEventListener('click', (e) => {
   } else if (act === 'guide') openGuide(p);
   else if (act === 'sound') { setSound(!audio.on); refreshUI(); }
   else if (act === 'fullscreen') toggleFullscreen();
+  else if (act === 'share') shareScore(b);
   else if (act === 'resume') setMode('play');
   else if (act === 'pick') pickCard(p, b.dataset.card);
   else if (act === 'quit') { game.reset(true); setMode('title'); }
 });
 
 function start() {
+  autoFullscreen();
   game.reset(false);
   setMode('play');
 }

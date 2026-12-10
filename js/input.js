@@ -14,6 +14,7 @@ export class Input {
     this.h = handlers;
     this.enabled = false;
     this.sticks = [this.blank(), this.blank()];
+    this.side = [0, 0]; // which side of the strip each player last used the joystick on
     this.press = [{}, {}]; // flash timers for button feedback
     this.keys = new Set();
     canvas.addEventListener('pointerdown', (e) => this.down(e, canvas));
@@ -41,20 +42,22 @@ export class Input {
     for (let i = 0; i < 2; i++) {
       const f = L.frames[i];
       const l = toLocal(f, e.clientX, e.clientY);
-      if (l.x < 0 || l.x > f.Lw || l.y < 0 || l.y > f.Lh) continue;
-      if (Math.hypot(l.x - f.pause.x, l.y - f.pause.y) < 24) { this.h.pause(); return; }
+      // Buttons first: they reach a little past the strip into the playfield.
       for (const b of f.buttons) {
-        if (Math.hypot(l.x - b.x, l.y - b.y) < b.r + 14) {
+        if (Math.hypot(l.x - b.x, l.y - b.y) < b.r + 12) {
           this.press[i][b.key] = 0.25;
           this.h.ability(i, b.key);
           return;
         }
       }
+      if (l.x < 0 || l.x > f.Lw || l.y < 0 || l.y > f.Lh) continue;
+      if (Math.hypot(l.x - f.pause.x, l.y - f.pause.y) < 24) { this.h.pause(); return; }
       const st = this.sticks[i];
-      if (st.id === null && l.x < f.joyMaxX + 10 && l.y > f.hud - 6) {
+      if (st.id === null && l.y > f.hud - 6) {
         st.id = e.pointerId;
-        st.ox = clamp(l.x, f.jr + 8, f.joyMaxX - f.jr * 0.5);
+        st.ox = clamp(l.x, f.jr + 8, f.Lw - f.jr - 8);
         st.oy = clamp(l.y, f.hud + f.jr * 0.7, f.Lh - f.inset - f.jr * 0.7);
+        this.side[i] = l.x < f.Lw / 2 ? 0 : 1;
         st.x = st.y = 0;
         this.track(i, l);
         try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
@@ -75,6 +78,15 @@ export class Input {
       dx = l.x - st.ox;
       dy = l.y - st.oy;
       d = lead;
+    }
+    // Keep the base off the player's screen edge so the thumb doesn't follow
+    // it into the system-gesture zone.
+    const maxY = f.Lh - f.inset - f.jr * 0.7;
+    if (st.oy > maxY) {
+      st.oy = maxY;
+      dx = l.x - st.ox;
+      dy = l.y - st.oy;
+      d = Math.hypot(dx, dy);
     }
     const m = d < f.jr * 0.12 ? 0 : Math.min(1, d / f.jr);
     st.x = d ? (dx / d) * m : 0;

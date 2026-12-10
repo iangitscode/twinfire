@@ -22,9 +22,12 @@ export function computeLayout(L, W, H, sa) {
   const long = land ? W : H;
   const base = Math.round(clamp(long * 0.17, 112, 172));
   // Insets for the edge nearest each player (notch, home bar). Capped: the
-  // controls sit to either side of a notch anyway.
-  const in1 = Math.min(land ? sa.l : sa.b, 22);
-  const in2 = Math.min(land ? sa.r : sa.t, 22);
+  // controls sit to either side of a notch anyway. On touch screens keep a
+  // minimum gap too: a thumb that reaches the very edge triggers system
+  // gestures (Android's notification shade, iOS's home and control centre).
+  const guard = matchMedia('(pointer: coarse)').matches ? 24 : 0;
+  const in1 = Math.max(guard, Math.min(land ? sa.l : sa.b, 22));
+  const in2 = Math.max(guard, Math.min(land ? sa.r : sa.t, 22));
   const F1 = base + in1, F2 = base + in2;
   let f1, f2;
   if (!land) {
@@ -44,12 +47,16 @@ export function computeLayout(L, W, H, sa) {
     f.jr = clamp(ch * 0.4, 34, 64);
     f.br = clamp(ch * 0.27, 22, 36);
     const by = f.hud + ch * 0.5;
+    // Ability buttons sit side by side in the middle of the strip, poking a
+    // little into the playfield, so either hand can reach them and the
+    // joystick works on whichever side the player prefers.
+    const gap = 16;
     f.buttons = [
-      { key: 'nova', x: f.Lw - 18 - f.br, y: by, r: f.br },
-      { key: 'dash', x: f.Lw - 18 - 3 * f.br - 18, y: by, r: f.br },
+      { key: 'dash', x: f.Lw / 2 - f.br - gap / 2, y: f.hud / 2, r: f.br },
+      { key: 'nova', x: f.Lw / 2 + f.br + gap / 2, y: f.hud / 2, r: f.br },
     ];
-    f.joyMaxX = f.buttons[1].x - f.br - 16;
-    f.jx = Math.min(22 + f.jr + 14, f.joyMaxX - f.jr);
+    // Resting joystick spots, left and right; it is drawn on the side last used.
+    f.jxs = [22 + f.jr, f.Lw - 22 - f.jr];
     f.jy = by;
     f.pause = { x: f.Lw - 22, y: 15 };
   }
