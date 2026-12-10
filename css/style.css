@@ -78,7 +78,7 @@ button {
   border-radius: 12px;
   padding: 12px 16px;
   min-height: 46px;
-  touch-action: manipulation;
+  touch-action: none;
   cursor: pointer;
 }
 button:active { transform: scale(0.97); }

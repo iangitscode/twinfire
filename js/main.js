@@ -418,6 +418,25 @@ function resize() {
   }
 }
 
+/* ---------- no zooming ---------- */
+// iOS Safari ignores user-scalable=no, so two players' thumbs can read as a
+// pinch. Block pinch and double-tap zoom here, and undo any zoom that slips through.
+{
+  const stop = (e) => e.preventDefault();
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, stop, { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+  document.addEventListener('dblclick', stop, { passive: false });
+  const meta = document.querySelector('meta[name="viewport"]');
+  const base = meta.content;
+  // Re-applying the viewport tag makes iOS snap back to 1x.
+  window.visualViewport?.addEventListener('resize', () => {
+    if (window.visualViewport.scale > 1.01) {
+      meta.content = base + ', minimum-scale=1';
+      requestAnimationFrame(() => (meta.content = base));
+    }
+  });
+}
+
 window.addEventListener('resize', resize);
 window.visualViewport?.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
