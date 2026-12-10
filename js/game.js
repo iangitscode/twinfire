@@ -1,7 +1,8 @@
 // Game simulation. World units: the short side of the arena is 400 units.
-import { TYPES, buildWave, bossFor } from './enemies.js';
+import { TYPES, DENSITY, buildWave, bossFor } from './enemies.js';
 import { POWERUPS, PERM_KINDS } from './powerups.js';
 import { PCOL } from './sprites.js';
+import { shipMods, teamMods, dealHands, applyCard } from './cards.js';
 import { sfx, buzz } from './audio.js';
 import { rand, clamp, turnTo, segDist, pickWeighted, TAU } from './util.js';
 
@@ -16,6 +17,7 @@ export class Game {
     this.VH = 600;
     this.dirs = [{ u: [1, 0], v: [0, 1] }, { u: [-1, 0], v: [0, -1] }];
     this.onEnd = null;
+    this.onDraft = null;
     this.reset(true);
   }
 
@@ -24,11 +26,12 @@ export class Game {
     const sx = VW / this.VW, sy = VH / this.VH;
     this.dirs = dirs;
     if (Math.abs(sx - 1) > 1e-3 || Math.abs(sy - 1) > 1e-3) {
-      for (const list of [this.ships, this.enemies, this.shots, this.eshots, this.mines, this.pickups, this.parts, this.novas, this.texts]) {
+      for (const list of [this.ships, this.enemies, this.shots, this.eshots, this.mines, this.pickups, this.parts, this.novas, this.texts, this.zaps]) {
         for (const o of list) {
           o.x *= sx;
           o.y *= sy;
           if (o.ax !== undefined) { o.ax *= sx; o.ay *= sy; }
+          if (o.x2 !== undefined) { o.x2 *= sx; o.y2 *= sy; }
         }
       }
     }
@@ -41,6 +44,10 @@ export class Game {
     this.t = 0;
     this.score = 0;
     this.lives = START_LIVES;
+    this.maxLives = MAX_LIVES;
+    this.m = teamMods();
+    this.draft = null;
+    this.zaps = [];
     this.wave = 0;
     this.queue = [];
     this.qt = 0;
@@ -75,7 +82,8 @@ export class Game {
       dashCd: 0, novaCd: 0, dashT: 0, dx: 0, dy: 0, dashId: 0,
       temp: { spread: 0, rapid: 0, pierce: 0, shield: 0 },
       perm: { rate: 0, dmg: 0, speed: 0, barrel: 0 },
-      kills: 0,
+      kills: 0, vol: 0, regenT: 0,
+      m: shipMods(), cards: [],
     };
   }
 
@@ -191,7 +199,7 @@ export class Game {
     }
     if (this.dying) return;
     if (this.queue.length) {
-      const cap = 7 + this.wave;
+      const cap = Math.min(40, Math.round((7 + this.wave) * (1 + DENSITY) / 2));
       if (this.enemies.length < cap) this.qt += dt;
       while (this.queue.length && this.queue[0].at <= this.qt && this.enemies.length < cap) {
         const q = this.queue.shift();
@@ -201,12 +209,41 @@ export class Game {
       this.clearT += dt;
       if (this.clearT > 1.5) {
         this.clearT = 0;
-        const bonus = this.wave * 50;
+        const bonus = Math.round(this.wave * 50 * this.m.score);
         this.score += bonus;
         this.banner = { bonus: `Wave clear  +${bonus}` };
-        this.nextWave();
+        if (this.wave % 5 === 0) this.startDraft();
+        else this.nextWave();
       }
     }
+  }
+
+  /* ---------- upgrade cards ---------- */
+
+  startDraft() {
+    this.draft = { hands: dealHands(this), picks: [null, null] };
+    if (!this.draft.hands[0].length && !this.draft.hands[1].length) { this.draft = null; this.nextWave(); return; }
+    this.onDraft?.();
+  }
+
+  // Player i keeps card id. Returns true once both players have chosen.
+  pickCard(i, id) {
+    const d = this.draft;
+    if (!d || !d.hands[i].includes(id)) return false;
+    d.picks[i] = id;
+    return d.picks.every((p, k) => p || !d.hands[k].length);
+  }
+
+  finishDraft() {
+    const d = this.draft;
+    if (!d) return;
+    this.draft = null;
+    d.picks.forEach((id, i) => {
+      if (!id) return;
+      const s = this.ships[i];
+      applyCard(this, s, id);
+    });
+    this.nextWave();
   }
 
   /* ---------- main update ---------- */
@@ -233,6 +270,8 @@ export class Game {
     this.updMines(dt);
     this.updNovas(dt);
     this.updLink(dt);
+    for (const z of this.zaps) z.t -= dt;
+    this.zaps = this.zaps.filter((z) => z.t > 0);
     this.updPickups(dt);
     this.updParts(dt);
     for (const t of this.texts) {
@@ -258,10 +297,11 @@ export class Game {
   updShips(dt, joys) {
     for (const s of this.ships) {
       const j = (joys && joys[s.i]) || { x: 0, y: 0 };
-      const spd = 165 * (1 + 0.12 * s.perm.speed);
+      const spd = 165 * (1 + 0.12 * s.perm.speed) * s.m.speed;
       s.thrust = Math.min(1, Math.hypot(j.x, j.y));
       if (s.dashT > 0) {
         s.dashT -= dt;
+        if (s.dashT <= 0 && s.m.dashNova) this.novas.push({ x: s.x, y: s.y, r: 0, max: 75 * s.m.novaR, i: s.i, hit: new Set(), dmg: 0.5 * s.m.novaDmg });
         s.vx = s.dx * spd * 3.3;
         s.vy = s.dy * spd * 3.3;
         this.part(s.x, s.y, PCOL[s.i], 20, 0.3, 3);
@@ -276,6 +316,15 @@ export class Game {
       s.dashCd = Math.max(0, s.dashCd - dt);
       s.novaCd = Math.max(0, s.novaCd - dt);
       for (const k in s.temp) s.temp[k] = Math.max(0, s.temp[k] - dt);
+      if (s.m.regen && s.temp.shield <= 0) {
+        s.regenT += dt;
+        if (s.regenT >= s.m.regen) {
+          s.regenT = 0;
+          s.temp.shield = Infinity;
+          this.text(s.x, s.y, 'Shield restored', POWERUPS.shield.color, s.i, 1.1, 13);
+          this.sound('pickup');
+        }
+      }
 
       const tgt = this.nearestEnemy(s.x, s.y, 440);
       const v = this.dirs[s.i].v;
@@ -287,29 +336,39 @@ export class Game {
 
       s.fire -= dt;
       if (s.fire <= 0) {
-        const rate = 4 * (1 + 0.15 * s.perm.rate) * (s.temp.rapid > 0 ? 1.8 : 1);
+        const rate = 4 * (1 + 0.15 * s.perm.rate) * (s.temp.rapid > 0 ? 1.8 : 1) * s.m.rate * (this.wingmen() ? 1.35 : 1);
         s.fire = Math.max(0, s.fire + 1 / rate);
         this.fireShip(s, tgt ? aim : s.ang);
       }
     }
   }
 
+  // Wingmen card: both ships close together.
+  wingmen() {
+    if (!this.m.buddy) return false;
+    const [a, b] = this.ships;
+    return (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < 130 * 130;
+  }
+
   fireShip(s, a) {
-    const dmg = 1 + 0.35 * s.perm.dmg;
+    const M = s.m;
+    const dmg = (1 + 0.35 * s.perm.dmg) * M.dmg;
     const streams = 1 + s.perm.barrel;
+    const sp = 560 * M.shotSpd, life = 0.9 * M.range / M.shotSpd;
+    const shot = (x, y, aa, d = dmg, extra) => this.shots.push({
+      x, y, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp,
+      life, dmg: d, o: s.i, pierce: s.temp.pierce > 0, hits: null, bounce: M.bounce, ...extra,
+    });
+    s.vol++;
+    if (M.rear) shot(s.x - Math.cos(a) * 10, s.y - Math.sin(a) * 10, a + Math.PI);
+    if (M.side && s.vol % 2) for (const d of [-1, 1]) shot(s.x, s.y, a + d * Math.PI / 2, dmg * 0.7);
     const fan = s.temp.spread > 0 ? [-0.22, 0, 0.22] : [0];
     const px = -Math.sin(a), py = Math.cos(a);
-    const pierce = s.temp.pierce > 0;
     for (let b = 0; b < streams; b++) {
       const off = (b - (streams - 1) / 2) * 7;
       for (const da of fan) {
         const aa = a + da;
-        this.shots.push({
-          x: s.x + Math.cos(a) * 12 + px * off,
-          y: s.y + Math.sin(a) * 12 + py * off,
-          vx: Math.cos(aa) * 560, vy: Math.sin(aa) * 560,
-          life: 0.9, dmg, o: s.i, pierce, hits: null,
-        });
+        shot(s.x + Math.cos(a) * 12 + px * off, s.y + Math.sin(a) * 12 + py * off, aa);
       }
     }
   }
@@ -323,23 +382,34 @@ export class Game {
       if (d < 20) { dx = Math.cos(s.ang); dy = Math.sin(s.ang); d = 1; }
       s.dx = dx / d;
       s.dy = dy / d;
-      s.dashT = 0.2;
+      s.dashT = 0.2 * s.m.dashLen;
       s.inv = Math.max(s.inv, 0.45);
-      s.dashCd = DASH_CD;
+      s.dashCd = s.dashMax = DASH_CD * s.m.dashCd;
+      this.relay(s);
       s.dashId++;
       this.sound('dash');
       return true;
     }
     if (kind === 'nova') {
       if (s.novaCd > 0) return false;
-      this.novas.push({ x: s.x, y: s.y, r: 0, max: 130, i, hit: new Set() });
-      s.novaCd = NOVA_CD;
+      this.novas.push({ x: s.x, y: s.y, r: 0, max: 130 * s.m.novaR, i, hit: new Set(), dmg: s.m.novaDmg });
+      s.novaCd = s.novaMax = NOVA_CD * s.m.novaCd;
+      if (s.m.novaShield && !s.m.noShield) s.temp.shield = Math.max(s.temp.shield, s.m.novaShield);
+      this.relay(s);
       this.shake = Math.max(this.shake, 6);
       this.sound('nova');
       buzz(40);
       return true;
     }
     return false;
+  }
+
+  // Relay card: using an ability shortens the partner's cooldowns.
+  relay(s) {
+    if (!this.m.relay) return;
+    const o = this.ships[1 - s.i];
+    o.dashCd = Math.max(0, o.dashCd - this.m.relay);
+    o.novaCd = Math.max(0, o.novaCd - this.m.relay);
   }
 
   updEnemies(dt) {
@@ -349,7 +419,7 @@ export class Game {
       e.t += dt;
       e.flash = Math.max(0, e.flash - dt);
       if (e.deflect) e.deflect = Math.max(0, e.deflect - dt);
-      T.update(e, this, dt);
+      T.update(e, this, dt * this.m.espd);
       if (e.dead) continue;
       for (const s of this.ships) {
         const rr = e.r + s.r * 0.75;
@@ -358,7 +428,7 @@ export class Game {
           e.ram = e.ram || {};
           if (e.ram[s.i] !== s.dashId) {
             e.ram[s.i] = s.dashId;
-            this.hit(e, 4 + 2 * s.perm.dmg, s.i);
+            this.hit(e, (4 + 2 * s.perm.dmg) * s.m.dmg * s.m.ram, s.i);
             this.shake = Math.max(this.shake, 4);
           }
         } else if (s.inv <= 0) {
@@ -376,6 +446,16 @@ export class Game {
       e.deflect = 0.12;
       return;
     }
+    if (owner >= 0) {
+      const s = this.ships[owner];
+      if (TYPES[e.type].boss) dmg *= this.m.boss;
+      if (s.m.exec && e.hp < e.maxHp * 0.35) dmg *= 2;
+      if (this.m.crossfire) {
+        const lh = (e.lh ||= [-9, -9]);
+        lh[owner] = this.t;
+        if (this.t - lh[1 - owner] < 1) dmg *= 1.6;
+      }
+    }
     e.hp -= dmg;
     e.flash = 0.06;
     if (e.hp <= 0) this.kill(e, owner);
@@ -387,7 +467,7 @@ export class Game {
     const T = TYPES[e.type];
     const col = e.color || T.color;
     if (owner >= 0 && !this.demo) {
-      const pts = T.boss ? T.score * Math.max(1, Math.floor(this.wave / 5)) : T.score;
+      const pts = Math.round((T.boss ? T.score * Math.max(1, Math.floor(this.wave / 5)) : T.score) * this.m.score);
       this.score += pts;
       this.ships[owner].kills++;
       this.text(e.x, e.y, '+' + pts, col, owner, 0.9, T.boss ? 24 : 13);
@@ -403,25 +483,54 @@ export class Game {
       this.shake = 18;
       buzz(220);
       this.eshots = [];
-      const kinds = [this.randPerm(), this.randPerm(), this.lives < MAX_LIVES ? 'heart' : 'link'];
+      const kinds = [this.randPerm(), this.randPerm(), this.lives < this.maxLives ? 'heart' : 'link'];
       kinds.forEach((k, n) => k && this.drop(e.x + Math.cos(n * 2.1) * 26, e.y + Math.sin(n * 2.1) * 26, k));
     } else {
       this.sound('boom');
-      if (!this.demo && Math.random() < T.drop) {
+      if (!this.demo && Math.random() < T.drop * this.m.drop) {
         const k = this.rollDrop();
         if (k) this.drop(e.x, e.y, k);
       }
     }
     T.onDeath?.(e, this);
+    if (owner >= 0 && this.ships[owner].m.chain && !this.chaining) {
+      const s = this.ships[owner];
+      let best = null, bd = 140 * 140;
+      for (const o of this.enemies) {
+        if (o.dead || o === e) continue;
+        const d = (o.x - e.x) ** 2 + (o.y - e.y) ** 2;
+        if (d < bd) { bd = d; best = o; }
+      }
+      if (best) {
+        this.zaps.push({ x: e.x, y: e.y, x2: best.x, y2: best.y, t: 0.18 });
+        this.chaining = true;
+        this.hit(best, s.m.chain * s.m.dmg, owner);
+        this.chaining = false;
+      }
+    }
   }
 
   hurt(s) {
     if (this.demo || s.inv > 0 || s.dashT > 0 || this.dying) return;
     if (s.temp.shield > 0) {
       s.temp.shield = 0;
+      s.regenT = 0;
       s.inv = 1.2;
       this.boom(s.x, s.y, POWERUPS.shield.color, 20, 170);
       this.sound('shield');
+      return;
+    }
+    if (this.lives <= 1 && this.m.lastStand > 0) {
+      this.m.lastStand--;
+      this.lastStandUsed = (this.lastStandUsed || 0) + 1;
+      s.inv = 2.5;
+      this.eshots = [];
+      this.novas.push({ x: s.x, y: s.y, r: 0, max: 600, i: s.i, hit: new Set(), dmg: 1 });
+      this.shake = 16;
+      buzz([60, 40, 160]);
+      this.sound('nova');
+      this.text(s.x, s.y, 'Last stand!', '#ffffff', 0, 1.6, 18);
+      this.text(s.x, s.y, 'Last stand!', '#ffffff', 1, 1.6, 18);
       return;
     }
     this.lives--;
@@ -444,22 +553,33 @@ export class Game {
 
   updShots(dt) {
     for (const sh of this.shots) {
+      if (this.ships[sh.o].m.seek && !sh.shard) {
+        const tgt = this.nearestEnemy(sh.x, sh.y, 150);
+        if (tgt) {
+          const sp = Math.hypot(sh.vx, sh.vy);
+          const a = turnTo(Math.atan2(sh.vy, sh.vx), Math.atan2(tgt.y - sh.y, tgt.x - sh.x), 5 * dt);
+          sh.vx = Math.cos(a) * sp;
+          sh.vy = Math.sin(a) * sp;
+        }
+      }
       sh.x += sh.vx * dt;
       sh.y += sh.vy * dt;
       sh.life -= dt;
+      if (sh.bounce > 0) {
+        if ((sh.x < 0 && sh.vx < 0) || (sh.x > this.VW && sh.vx > 0)) { sh.vx = -sh.vx; sh.bounce--; }
+        else if ((sh.y < 0 && sh.vy < 0) || (sh.y > this.VH && sh.vy > 0)) { sh.vy = -sh.vy; sh.bounce--; }
+      }
       if (sh.life <= 0 || sh.x < -20 || sh.y < -20 || sh.x > this.VW + 20 || sh.y > this.VH + 20) { sh.dead = true; continue; }
       for (const e of this.enemies) {
-        if (e.dead) continue;
+        if (e.dead || e === sh.skip) continue;
         const rr = e.r + 3;
         if ((e.x - sh.x) ** 2 + (e.y - sh.y) ** 2 >= rr * rr) continue;
         if (sh.pierce) {
           if (sh.hits?.includes(e)) continue;
           (sh.hits ||= []).push(e);
-          this.hit(e, sh.dmg, sh.o);
-          this.spark(sh.x, sh.y, PCOL[sh.o]);
+          this.shotHit(sh, e);
         } else {
-          this.hit(e, sh.dmg, sh.o);
-          this.spark(sh.x, sh.y, PCOL[sh.o]);
+          this.shotHit(sh, e);
           sh.dead = true;
           break;
         }
@@ -482,6 +602,23 @@ export class Game {
       }
     }
     this.shots = this.shots.filter((s) => !s.dead);
+  }
+
+  shotHit(sh, e) {
+    const M = this.ships[sh.o].m;
+    let dmg = sh.dmg;
+    if (M.crit && !e.shielded && Math.random() < M.crit) {
+      dmg *= 3;
+      this.boom(sh.x, sh.y, '#ffe066', 6, 120);
+    }
+    this.hit(e, dmg, sh.o);
+    this.spark(sh.x, sh.y, PCOL[sh.o]);
+    if (M.split && !sh.shard && this.shots.length < 600) {
+      const a = Math.atan2(sh.vy, sh.vx), sp = Math.hypot(sh.vx, sh.vy) * 0.8;
+      for (const d of [-0.55, 0.55]) {
+        this.shots.push({ x: sh.x, y: sh.y, vx: Math.cos(a + d) * sp, vy: Math.sin(a + d) * sp, life: 0.35, dmg: sh.dmg * 0.5, o: sh.o, pierce: false, hits: null, bounce: 0, shard: true, skip: e });
+      }
+    }
   }
 
   updEshots(dt) {
@@ -553,7 +690,7 @@ export class Game {
         const d = Math.hypot(e.x - n.x, e.y - n.y);
         if (d < n.r + e.r) {
           n.hit.add(e);
-          this.hit(e, 6 + this.wave * 0.3, n.i);
+          this.hit(e, (6 + this.wave * 0.3) * (n.dmg ?? 1), n.i);
           if (!TYPES[e.type].boss && d > 0) { e.x += ((e.x - n.x) / d) * 22; e.y += ((e.y - n.y) / d) * 22; }
         }
       }
@@ -564,17 +701,20 @@ export class Game {
   }
 
   updLink(dt) {
-    if (this.link <= 0) return;
+    const full = this.link > 0;
+    if (!full && !this.m.tether) return;
     this.link = Math.max(0, this.link - dt);
+    const dps = 16 * this.m.linkDmg * (full ? 1 : 0.35);
     const [a, b] = this.ships;
     for (const e of this.enemies) {
       if (e.dead) continue;
       if (segDist(e.x, e.y, a.x, a.y, b.x, b.y) < e.r + 5) {
         const owner = Math.hypot(e.x - a.x, e.y - a.y) < Math.hypot(e.x - b.x, e.y - b.y) ? 0 : 1;
-        this.hit(e, 16 * dt, owner);
-        if (Math.random() < 0.3) this.spark(e.x, e.y, '#ffffff');
+        this.hit(e, dps * dt, owner);
+        if (Math.random() < (full ? 0.3 : 0.1)) this.spark(e.x, e.y, '#ffffff');
       }
     }
+    if (!full) return;
     for (const s of this.eshots) {
       if (segDist(s.x, s.y, a.x, a.y, b.x, b.y) < s.r + 4) { s.dead = true; this.spark(s.x, s.y, '#ffffff'); }
     }
@@ -584,7 +724,7 @@ export class Game {
 
   rollDrop() {
     const r = Math.random();
-    if (r < 0.13 && this.lives < MAX_LIVES) return 'heart';
+    if (r < 0.13 && this.lives < this.maxLives) return 'heart';
     if (r < 0.38) {
       const p = this.randPerm();
       if (p) return p;
@@ -598,7 +738,7 @@ export class Game {
   }
 
   drop(x, y, kind) {
-    this.pickups.push({ x, y, kind, t: 0, life: 12, vx: rand(-25, 25), vy: rand(-25, 25) });
+    this.pickups.push({ x, y, kind, t: 0, life: this.m.magnet ? 24 : 12, vx: rand(-25, 25), vy: rand(-25, 25) });
   }
 
   updPickups(dt) {
@@ -608,9 +748,10 @@ export class Game {
       const s = this.nearestShip(p.x, p.y);
       const d = Math.hypot(s.x - p.x, s.y - p.y);
       if (d < s.r + 13) { this.collect(p, s); p.dead = true; continue; }
-      if (d < 55) {
-        p.x += ((s.x - p.x) / d) * 170 * dt;
-        p.y += ((s.y - p.y) / d) * 170 * dt;
+      if (d < (this.m.magnet ? 165 : 55)) {
+        const pull = this.m.magnet ? 260 : 170;
+        p.x += ((s.x - p.x) / d) * pull * dt;
+        p.y += ((s.y - p.y) / d) * pull * dt;
       } else {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
@@ -627,12 +768,15 @@ export class Game {
     const P = POWERUPS[p.kind];
     let label = P.name;
     if (p.kind === 'heart') {
-      this.lives = Math.min(MAX_LIVES, this.lives + 1);
+      this.lives = Math.min(this.maxLives, this.lives + 1);
       label = '+1 life';
     } else if (p.kind === 'link') {
-      this.link = P.dur;
+      this.link = P.dur * this.m.linkDur;
+    } else if (p.kind === 'shield' && s.m.noShield) {
+      this.score += 100;
+      label = 'Glass Cannon  +100';
     } else if (P.cls === 'temp') {
-      s.temp[p.kind] = P.dur;
+      s.temp[p.kind] = Math.max(s.temp[p.kind], P.dur * s.m.buffDur);
     } else if (s.perm[p.kind] >= P.max) {
       this.score += 100;
       label = `${P.name} maxed  +100`;

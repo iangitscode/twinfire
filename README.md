@@ -43,6 +43,7 @@ The arena is always the strip between the two players' control panels:
 | `js/game.js` | Simulation: ships, firing, abilities, collisions, waves, pickups, scoring |
 | `js/enemies.js` | Enemy types (stats + AI) and the wave builder |
 | `js/powerups.js` | Power-up definitions |
+| `js/cards.js` | Upgrade cards offered after each boss wave, and how hands are dealt |
 | `js/render.js` | All canvas drawing, including both rotated control strips |
 | `js/sprites.js` | Vector sprites for ships, enemies, pickups, icons |
 | `js/input.js` | Multi-touch floating joysticks, buttons, keyboard |
@@ -57,3 +58,5 @@ Most balance numbers sit near the top of each definition:
 - Wave size: `budget` in `buildWave`
 - Ability cooldowns and lives: constants at the top of `js/game.js`
 - Power-up durations and caps: `js/powerups.js`
+- Wave density: `DENSITY` in `js/enemies.js`
+- Upgrade cards (effects, stack limits, rarity odds): `CARDS` and `RARITY` in `js/cards.js`

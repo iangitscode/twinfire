@@ -446,6 +446,233 @@ export function glyph(ctx, kind, s, col) {
       }
       ctx.stroke();
       break;
+
+    /* ----- card icons ----- */
+    case 'range':
+      ctx.moveTo(0, s); ctx.lineTo(0, -s * 0.9);
+      ctx.moveTo(-s * 0.4, -s * 0.5); ctx.lineTo(0, -s * 0.9); ctx.lineTo(s * 0.4, -s * 0.5);
+      ctx.moveTo(-s * 0.4, s * 0.35); ctx.lineTo(s * 0.4, s * 0.35);
+      ctx.moveTo(-s * 0.25, s * 0.7); ctx.lineTo(s * 0.25, s * 0.7);
+      ctx.stroke();
+      break;
+    case 'split':
+      ctx.moveTo(0, s); ctx.lineTo(0, 0);
+      ctx.lineTo(-s * 0.7, -s * 0.8);
+      ctx.moveTo(0, 0); ctx.lineTo(s * 0.7, -s * 0.8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.22, 0, TAU);
+      ctx.fill();
+      break;
+    case 'bounce':
+      ctx.moveTo(-s * 0.9, s * 0.9); ctx.lineTo(s * 0.55, -s * 0.1); ctx.lineTo(-s * 0.3, -s * 0.85);
+      ctx.moveTo(s * 0.9, -s); ctx.lineTo(s * 0.9, s * 0.8);
+      ctx.stroke();
+      break;
+    case 'crit':
+      poly(ctx, [0, -s, s * 0.24, -s * 0.32, s * 0.95, -s * 0.3, s * 0.38, s * 0.12, s * 0.6, s * 0.85, 0, s * 0.42, -s * 0.6, s * 0.85, -s * 0.38, s * 0.12, -s * 0.95, -s * 0.3, -s * 0.24, -s * 0.32]);
+      ctx.fill();
+      break;
+    case 'skull':
+      ctx.arc(0, -s * 0.15, s * 0.7, 0, TAU);
+      ctx.moveTo(-s * 0.4, s * 0.55); ctx.lineTo(-s * 0.4, s * 0.95); ctx.lineTo(s * 0.4, s * 0.95); ctx.lineTo(s * 0.4, s * 0.55);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-s * 0.28, -s * 0.15, s * 0.18, 0, TAU);
+      ctx.moveTo(s * 0.46, -s * 0.15);
+      ctx.arc(s * 0.28, -s * 0.15, s * 0.18, 0, TAU);
+      ctx.fill();
+      break;
+    case 'seek':
+      ctx.moveTo(-s * 0.7, s * 0.9);
+      ctx.quadraticCurveTo(-s * 0.7, -s * 0.5, s * 0.5, -s * 0.5);
+      ctx.moveTo(s * 0.15, -s * 0.85); ctx.lineTo(s * 0.55, -s * 0.5); ctx.lineTo(s * 0.15, -s * 0.15);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(s * 0.75, s * 0.45, s * 0.22, 0, TAU);
+      ctx.fill();
+      break;
+    case 'side':
+      ctx.moveTo(0, s * 0.9); ctx.lineTo(0, -s * 0.9);
+      ctx.moveTo(-s, 0); ctx.lineTo(s, 0);
+      ctx.moveTo(-s * 0.65, -s * 0.3); ctx.lineTo(-s, 0); ctx.lineTo(-s * 0.65, s * 0.3);
+      ctx.moveTo(s * 0.65, -s * 0.3); ctx.lineTo(s, 0); ctx.lineTo(s * 0.65, s * 0.3);
+      ctx.stroke();
+      break;
+    case 'rear':
+      poly(ctx, [0, -s * 0.9, s * 0.5, -s * 0.1, -s * 0.5, -s * 0.1]);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.1); ctx.lineTo(0, s * 0.95);
+      ctx.moveTo(-s * 0.35, s * 0.6); ctx.lineTo(0, s * 0.95); ctx.lineTo(s * 0.35, s * 0.6);
+      ctx.stroke();
+      break;
+    case 'chain':
+      ctx.moveTo(-s * 0.7, -s * 0.7); ctx.lineTo(s * 0.1, -s * 0.15); ctx.lineTo(-s * 0.2, s * 0.15); ctx.lineTo(s * 0.7, s * 0.7);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-s * 0.75, -s * 0.75, s * 0.22, 0, TAU);
+      ctx.moveTo(s * 0.97, s * 0.75);
+      ctx.arc(s * 0.75, s * 0.75, s * 0.22, 0, TAU);
+      ctx.fill();
+      break;
+    case 'arsenal':
+      for (const y of [-s * 0.45, s * 0.35]) {
+        poly(ctx, [0, y - s * 0.5, s * 0.5, y, 0, y + s * 0.5, -s * 0.5, y]);
+        ctx.stroke();
+        ctx.beginPath();
+      }
+      break;
+    case 'crown':
+      poly(ctx, [-s * 0.9, s * 0.6, -s * 0.9, -s * 0.55, -s * 0.45, -s * 0.05, 0, -s * 0.8, s * 0.45, -s * 0.05, s * 0.9, -s * 0.55, s * 0.9, s * 0.6]);
+      ctx.fill();
+      break;
+    case 'ram':
+      poly(ctx, [0, -s, s * 0.8, -s * 0.1, s * 0.35, -s * 0.1, s * 0.35, s * 0.9, -s * 0.35, s * 0.9, -s * 0.35, -s * 0.1, -s * 0.8, -s * 0.1]);
+      ctx.fill();
+      break;
+    case 'dashnova':
+      ctx.moveTo(-s * 0.55, s * 0.95); ctx.lineTo(0, s * 0.45); ctx.lineTo(s * 0.55, s * 0.95);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.3, s * 0.55, 0, TAU);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.3, s * 0.2, 0, TAU);
+      ctx.fill();
+      break;
+    case 'battery':
+      ctx.rect(-s * 0.5, -s * 0.7, s, s * 1.6);
+      ctx.moveTo(-s * 0.2, -s * 0.9); ctx.lineTo(s * 0.2, -s * 0.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.rect(-s * 0.25, -s * 0.05, s * 0.5, s * 0.7);
+      ctx.fill();
+      break;
+    case 'heartplus':
+      heart(ctx, -s * 0.15, s * 0.1, s * 0.7, col);
+      ctx.beginPath();
+      ctx.moveTo(s * 0.7, -s * 0.95); ctx.lineTo(s * 0.7, -s * 0.25);
+      ctx.moveTo(s * 0.35, -s * 0.6); ctx.lineTo(s * 1.05, -s * 0.6);
+      ctx.stroke();
+      break;
+    case 'regen':
+      ctx.arc(0, 0, s * 0.85, -Math.PI * 0.35, Math.PI * 1.45);
+      ctx.stroke();
+      poly(ctx, [s * 0.75, -s * 0.95, s * 0.85, -s * 0.35, s * 0.25, -s * 0.5]);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.35, 0, TAU);
+      ctx.fill();
+      break;
+    case 'laststand':
+      heart(ctx, 0, 0, s * 0.9, col);
+      ctx.strokeStyle = HULL;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.05, -s * 0.55); ctx.lineTo(s * 0.2, -s * 0.15); ctx.lineTo(-s * 0.15, s * 0.15); ctx.lineTo(s * 0.05, s * 0.5);
+      ctx.stroke();
+      break;
+    case 'clock':
+      ctx.arc(0, s * 0.1, s * 0.8, 0, TAU);
+      ctx.moveTo(0, s * 0.1); ctx.lineTo(0, -s * 0.4);
+      ctx.moveTo(0, s * 0.1); ctx.lineTo(s * 0.35, s * 0.3);
+      ctx.moveTo(-s * 0.2, -s * 0.95); ctx.lineTo(s * 0.2, -s * 0.95);
+      ctx.stroke();
+      break;
+    case 'magnet':
+      ctx.moveTo(-s * 0.6, -s * 0.9); ctx.lineTo(-s * 0.6, s * 0.1);
+      ctx.arc(0, s * 0.1, s * 0.6, Math.PI, 0, true);
+      ctx.lineTo(s * 0.6, -s * 0.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.85, -s * 0.55); ctx.lineTo(-s * 0.35, -s * 0.55);
+      ctx.moveTo(s * 0.35, -s * 0.55); ctx.lineTo(s * 0.85, -s * 0.55);
+      ctx.stroke();
+      break;
+    case 'scav':
+      ctx.rect(-s * 0.8, -s * 0.2, s * 1.6, s * 1.1);
+      ctx.moveTo(-s * 0.8, -s * 0.2); ctx.lineTo(-s * 0.5, -s * 0.6); ctx.lineTo(s * 0.5, -s * 0.6); ctx.lineTo(s * 0.8, -s * 0.2);
+      ctx.moveTo(0, s * 0.05); ctx.lineTo(0, s * 0.65);
+      ctx.moveTo(-s * 0.3, s * 0.35); ctx.lineTo(s * 0.3, s * 0.35);
+      ctx.stroke();
+      break;
+    case 'buddy':
+      ctx.arc(0, 0, s * 0.95, 0, TAU);
+      ctx.stroke();
+      ctx.beginPath();
+      poly(ctx, [-s * 0.4, -s * 0.5, -s * 0.05, s * 0.35, -s * 0.75, s * 0.35]);
+      ctx.fill();
+      ctx.beginPath();
+      poly(ctx, [s * 0.4, -s * 0.5, s * 0.75, s * 0.35, s * 0.05, s * 0.35]);
+      ctx.fill();
+      break;
+    case 'cross':
+      ctx.moveTo(-s * 0.85, s * 0.85); ctx.lineTo(s * 0.7, -s * 0.7);
+      ctx.moveTo(s * 0.85, s * 0.85); ctx.lineTo(-s * 0.7, -s * 0.7);
+      ctx.moveTo(s * 0.2, -s * 0.8); ctx.lineTo(s * 0.8, -s * 0.8); ctx.lineTo(s * 0.8, -s * 0.2);
+      ctx.moveTo(-s * 0.2, -s * 0.8); ctx.lineTo(-s * 0.8, -s * 0.8); ctx.lineTo(-s * 0.8, -s * 0.2);
+      ctx.stroke();
+      break;
+    case 'tether':
+      ctx.arc(-s * 0.7, 0, s * 0.28, 0, TAU);
+      ctx.moveTo(s * 0.98, 0);
+      ctx.arc(s * 0.7, 0, s * 0.28, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.setLineDash([s * 0.22, s * 0.2]);
+      ctx.moveTo(-s * 0.4, 0); ctx.lineTo(s * 0.4, 0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      break;
+    case 'relay':
+      ctx.arc(0, 0, s * 0.75, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.75, Math.PI * 0.1, Math.PI * 0.9);
+      ctx.stroke();
+      poly(ctx, [s * 0.95, -s * 0.55, s * 0.55, -s * 0.05, s * 0.35, -s * 0.6]);
+      ctx.fill();
+      ctx.beginPath();
+      poly(ctx, [-s * 0.95, s * 0.55, -s * 0.55, s * 0.05, -s * 0.35, s * 0.6]);
+      ctx.fill();
+      break;
+    case 'blood':
+      ctx.moveTo(0, -s);
+      ctx.quadraticCurveTo(s * 0.75, s * 0.05, s * 0.6, s * 0.45);
+      ctx.arc(0, s * 0.35, s * 0.6, 0.15, Math.PI - 0.15);
+      ctx.quadraticCurveTo(-s * 0.75, s * 0.05, 0, -s);
+      ctx.fill();
+      break;
+    case 'gauge':
+      ctx.arc(0, s * 0.35, s * 0.85, Math.PI, 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.35); ctx.lineTo(s * 0.55, -s * 0.3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, s * 0.35, s * 0.18, 0, TAU);
+      ctx.fill();
+      break;
+    case 'dice':
+      ctx.rect(-s * 0.8, -s * 0.8, s * 1.6, s * 1.6);
+      ctx.stroke();
+      ctx.beginPath();
+      for (const [x, y] of [[-0.4, -0.4], [0, 0], [0.4, 0.4], [0.4, -0.4], [-0.4, 0.4]]) {
+        ctx.moveTo(x * s + s * 0.14, y * s);
+        ctx.arc(x * s, y * s, s * 0.14, 0, TAU);
+      }
+      ctx.fill();
+      break;
+    case 'glass':
+      ctx.moveTo(-s * 0.6, -s * 0.9); ctx.lineTo(s * 0.6, -s * 0.9);
+      ctx.lineTo(s * 0.2, s * 0.1); ctx.lineTo(s * 0.2, s * 0.6); ctx.lineTo(s * 0.55, s * 0.9);
+      ctx.lineTo(-s * 0.55, s * 0.9); ctx.lineTo(-s * 0.2, s * 0.6); ctx.lineTo(-s * 0.2, s * 0.1);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.15, -s * 0.85); ctx.lineTo(s * 0.05, -s * 0.5); ctx.lineTo(-s * 0.1, -s * 0.3);
+      ctx.stroke();
+      break;
   }
   ctx.restore();
 }

@@ -4,7 +4,8 @@ import { computeLayout, readSafeArea, placePanel } from './layout.js';
 import { render, buildBackground } from './render.js';
 import { TYPES, BOSS_ORDER } from './enemies.js';
 import { POWERUPS } from './powerups.js';
-import { DRAW, drawPickup, drawShip, PCOL } from './sprites.js';
+import { DRAW, drawPickup, drawShip, glyph, PCOL } from './sprites.js';
+import { CARDS, RARITY, CATEGORY, owned } from './cards.js';
 import { audio, unlockAudio, setSound, sfx } from './audio.js';
 
 const cv = document.getElementById('cv');
@@ -13,7 +14,7 @@ const ui = document.getElementById('ui');
 const guide = document.getElementById('guide');
 const L = {};
 const game = new Game();
-let mode = 'title'; // title | play | pause | over
+let mode = 'title'; // title | play | pause | draft | over
 let ready = [false, false];
 let best = loadBest();
 
@@ -48,7 +49,16 @@ const PAUSE_SIDE = (p) => `
       <button data-act="sound" data-sound></button>
       <button data-act="fullscreen" data-fs></button>
     </div>
+    <div class="owned" data-owned></div>
     <button class="ghost" data-act="quit">Quit to title</button>
+  </div>`;
+
+const DRAFT_SIDE = (p) => `
+  <div class="side p${p} draft" data-p="${p}">
+    <h2>Boss down!</h2>
+    <p class="dsub">Keep one card. Your partner picks their own.</p>
+    <div class="hand" data-hand></div>
+    <p class="status" data-dstatus></p>
   </div>`;
 
 const OVER_SIDE = (p) => `
@@ -64,9 +74,10 @@ const OVER_SIDE = (p) => `
 ui.innerHTML = `
   <section class="screen" id="scr-title">${TITLE_SIDE(0)}${TITLE_SIDE(1)}</section>
   <section class="screen" id="scr-pause" hidden>${PAUSE_SIDE(0)}${PAUSE_SIDE(1)}</section>
+  <section class="screen" id="scr-draft" hidden>${DRAFT_SIDE(0)}${DRAFT_SIDE(1)}</section>
   <section class="screen" id="scr-over" hidden>${OVER_SIDE(0)}${OVER_SIDE(1)}</section>`;
 
-const screens = { title: '#scr-title', pause: '#scr-pause', over: '#scr-over' };
+const screens = { title: '#scr-title', pause: '#scr-pause', draft: '#scr-draft', over: '#scr-over' };
 
 function setMode(m) {
   mode = m;
@@ -146,6 +157,7 @@ ui.addEventListener('click', (e) => {
   else if (act === 'sound') { setSound(!audio.on); refreshUI(); }
   else if (act === 'fullscreen') toggleFullscreen();
   else if (act === 'resume') setMode('play');
+  else if (act === 'pick') pickCard(p, b.dataset.card);
   else if (act === 'quit') { game.reset(true); setMode('title'); }
 });
 
@@ -155,7 +167,121 @@ function start() {
 }
 
 function pause() {
-  if (mode === 'play' && !game.dying) setMode('pause');
+  if (mode === 'play' && !game.dying) {
+    fillOwned();
+    setMode('pause');
+  }
+}
+
+/* ---------- upgrade cards ---------- */
+
+// Round badge with the card's glyph, framed in its rarity colour.
+function drawCardIcon(cv, id) {
+  const C = CARDS[id], R = RARITY[C.rarity];
+  const g = cv.getContext('2d');
+  const h = cv.width / 2;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.setTransform(h / 24, 0, 0, h / 24, h, h);
+  g.beginPath();
+  g.arc(0, 0, 22, 0, Math.PI * 2);
+  g.fillStyle = '#0a1026';
+  g.fill();
+  g.lineWidth = 2.5;
+  g.strokeStyle = R.color;
+  g.stroke();
+  glyph(g, C.icon, 12, C.color);
+}
+
+function scopeChip(C, p) {
+  return C.scope === 'team'
+    ? '<span class="scope team">Both ships</span>'
+    : `<span class="scope you" style="--sc:${PCOL[p]}">Your ship</span>`;
+}
+
+function cardHTML(id, p, s) {
+  const C = CARDS[id], R = RARITY[C.rarity];
+  const have = owned(game, s, id);
+  const lvl = C.max > 1 && C.max < 99 ? ` · ${have ? `level ${have + 1}/${C.max}` : `stacks ×${C.max}`}` : '';
+  return `
+    <button class="pick" data-act="pick" data-card="${id}" style="--rc:${R.color}">
+      <canvas data-icon="${id}" width="96" height="96"></canvas>
+      <span class="ptxt">
+        <span class="pname">${C.name}</span>
+        <span class="pmeta">${scopeChip(C, p)}<span>${R.label} · ${CATEGORY[C.cat]}${lvl}</span></span>
+        <span class="pdesc">${C.desc}</span>
+        ${C.cost ? `<span class="pcost">Catch: ${C.cost}</span>` : ''}
+      </span>
+    </button>`;
+}
+
+let draftTimer = 0;
+game.onDraft = () => {
+  ui.querySelectorAll('#scr-draft .side').forEach((side) => {
+    const p = +side.dataset.p;
+    const hand = side.querySelector('[data-hand]');
+    hand.innerHTML = game.draft.hands[p].map((id) => cardHTML(id, p, game.ships[p])).join('') || '<p class="status">No cards left for you.</p>';
+    hand.querySelectorAll('canvas[data-icon]').forEach((c) => drawCardIcon(c, c.dataset.icon));
+  });
+  sfx('wave');
+  setMode('draft');
+  refreshDraft();
+};
+
+function pickCard(p, id) {
+  if (mode !== 'draft' || !game.draft) return;
+  const done = game.pickCard(p, id);
+  sfx('pickup');
+  refreshDraft();
+  clearTimeout(draftTimer);
+  if (done) {
+    draftTimer = setTimeout(() => {
+      if (mode !== 'draft') return;
+      game.finishDraft();
+      setMode('play');
+    }, 700);
+  }
+}
+
+function refreshDraft() {
+  const d = game.draft;
+  if (!d) return;
+  ui.querySelectorAll('#scr-draft .side').forEach((side) => {
+    const p = +side.dataset.p, mine = d.picks[p], theirs = d.picks[1 - p];
+    side.querySelectorAll('.pick').forEach((b) => {
+      b.classList.toggle('chosen', b.dataset.card === mine);
+      b.classList.toggle('dim', !!mine && b.dataset.card !== mine);
+    });
+    let msg;
+    if (theirs) {
+      const C = CARDS[theirs];
+      msg = `Player ${2 - p} took ${C.name}${C.scope === 'team' ? ', which helps you too' : ''}.`;
+      if (!mine) msg += ' Your turn.';
+    } else {
+      msg = mine ? `Waiting for player ${2 - p}… You can still switch.` : `Player ${2 - p} is choosing too.`;
+    }
+    side.querySelector('[data-dstatus]').textContent = msg;
+  });
+}
+
+// Pause screen: the cards each player holds.
+function fillOwned() {
+  ui.querySelectorAll('#scr-pause .side').forEach((side) => {
+    const p = +side.dataset.p, el = side.querySelector('[data-owned]');
+    const mine = game.ships[p].cards, theirs = game.ships[1 - p].cards;
+    const team = [...mine, ...theirs].filter((id) => CARDS[id].scope === 'team');
+    const you = mine.filter((id) => CARDS[id].scope === 'you');
+    const chips = (ids) => {
+      const n = {};
+      for (const id of ids) n[id] = (n[id] || 0) + 1;
+      return Object.entries(n).map(([id, k]) =>
+        `<span class="chip" title="${CARDS[id].desc}"><canvas data-icon="${id}" width="48" height="48"></canvas>${CARDS[id].name}${k > 1 ? ` ×${k}` : ''}</span>`).join('');
+    };
+    el.innerHTML = !you.length && !team.length ? '' : `
+      ${you.length ? `<p class="olabel">Your cards</p><div class="chips">${chips(you)}</div>` : ''}
+      ${team.length ? `<p class="olabel">Team cards</p><div class="chips">${chips(team)}</div>` : ''}`;
+    el.querySelectorAll('canvas[data-icon]').forEach((c) => drawCardIcon(c, c.dataset.icon));
+  });
 }
 
 game.onEnd = () => {
@@ -216,6 +342,16 @@ function buildGuideCards() {
       </div>
     </div>`).join('');
   guide.querySelector('[data-powerups]').innerHTML = pups;
+  guide.querySelector('[data-cards]').innerHTML = Object.entries(CARDS).map(([id, C]) => `
+    <div class="card">
+      <canvas data-icon="${id}" width="112" height="112"></canvas>
+      <div>
+        <h4 style="color:${RARITY[C.rarity].color}">${C.name}</h4>
+        <p class="meta">${RARITY[C.rarity].label} · ${CATEGORY[C.cat]} · ${C.scope === 'team' ? 'both ships' : 'your ship'}${C.max > 1 && C.max < 99 ? ` · stacks ×${C.max}` : ''}</p>
+        <p>${C.desc}${C.cost ? ` <span class="pcost">Catch: ${C.cost}</span>` : ''}</p>
+      </div>
+    </div>`).join('');
+  guide.querySelectorAll('canvas[data-icon]').forEach((c) => drawCardIcon(c, c.dataset.icon));
   guide.querySelectorAll('[data-cd-dash]').forEach((el) => (el.textContent = DASH_CD));
   guide.querySelectorAll('[data-cd-nova]').forEach((el) => (el.textContent = NOVA_CD));
   guide.querySelectorAll('[data-lives]').forEach((el) => (el.textContent = START_LIVES));
@@ -289,6 +425,13 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (mode === 'play') pause();
     else if (mode === 'pause') setMode('play');
+  } else if (mode === 'draft' && game.draft) {
+    // Keyboard picks for testing: player 1 uses 1-3, player 2 uses 8-0.
+    const keys = [['Digit1', 'Digit2', 'Digit3'], ['Digit8', 'Digit9', 'Digit0']];
+    keys.forEach((row, p) => {
+      const k = row.indexOf(e.code);
+      if (k >= 0 && game.draft.hands[p][k]) pickCard(p, game.draft.hands[p][k]);
+    });
   } else if (e.code === 'Enter' && (mode === 'title' || mode === 'over')) {
     unlockAudio();
     start();
@@ -296,7 +439,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 function step(dt) {
-  if (mode !== 'pause') game.update(dt, mode === 'play' ? input.worldJoys() : null);
+  if (mode !== 'pause' && mode !== 'draft') game.update(dt, mode === 'play' ? input.worldJoys() : null);
   input.tick(dt);
   render(ctx, game, L, input, mode === 'play' || mode === 'pause');
 }

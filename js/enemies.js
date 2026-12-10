@@ -412,7 +412,7 @@ function growPods(e, g) {
 const BROOD_PATTERNS = [
   (e, g, rage) => {
     const n = rage ? 3 : 2;
-    for (let k = 0; k < n && g.enemies.length < 24; k++) {
+    for (let k = 0; k < n && g.enemies.length < 34; k++) {
       const a = rand(0, TAU), d = rand(70, 120);
       const egg = g.spawnAt('egg', e.x, e.y);
       egg.tx = clamp(e.x + Math.cos(a) * d, 20, g.VW - 20);
@@ -469,7 +469,7 @@ const WARDEN_PATTERNS = [
   },
   (e, g, rage) => {
     const n = rage ? 4 : 3;
-    for (let k = 0; k < n && g.enemies.length < 22; k++) {
+    for (let k = 0; k < n && g.enemies.length < 32; k++) {
       const m = g.spawnAt('drone', e.x, e.y);
       m.ang = e.ang + (k * TAU) / n;
     }
@@ -502,6 +502,10 @@ export const BOSS_ORDER = ['warden', 'brood', 'gemini', 'overseer'];
 export const bossFor = (n) => BOSS_ORDER[(Math.floor(n / 5) - 1) % BOSS_ORDER.length];
 
 // Wave recipes. Edge 0/1 = the long sides between the players, 2/3 = the players' own ends.
+// Difficulty knobs. DENSITY scales how many enemies each wave holds;
+// spawn gaps shrink by the same factor so waves get busier, not longer.
+export const DENSITY = 2;
+
 export function buildWave(n) {
   const q = [];
   const edge = () => (Math.random() < 0.78 ? Math.floor(Math.random() * 2) : 2 + Math.floor(Math.random() * 2));
@@ -512,11 +516,11 @@ export function buildWave(n) {
     if (boss === 'gemini') q.push({ type: boss, at: 2.4, edge: 1 - side });
     // Bosses that summon their own minions get fewer escorts.
     const summons = boss === 'brood' || boss === 'overseer';
-    const escorts = (summons ? 1 : 2) + Math.floor(n / 5) * (summons ? 1 : 2);
-    for (let i = 0; i < escorts; i++) q.push({ type: i % 3 === 2 && n >= 10 ? 'spitter' : 'drone', at: 6 + i * 2.2, edge: edge() });
+    const escorts = DENSITY * ((summons ? 1 : 2) + Math.floor(n / 5) * (summons ? 1 : 2));
+    for (let i = 0; i < escorts; i++) q.push({ type: i % 3 === 2 && n >= 10 ? 'spitter' : 'drone', at: 6 + (i * 2.2) / DENSITY, edge: edge() });
     return q.sort((a, b) => a.at - b.at);
   }
-  let budget = Math.round(5 + n * 3.2);
+  let budget = Math.round((5 + n * 3.2) * DENSITY);
   const pool = Object.entries(TYPES).filter(([, t]) => t.weight && t.minWave <= n);
   // New arrivals show up first, so players meet them one at a time.
   for (const [k, t] of pool) {
@@ -524,7 +528,7 @@ export function buildWave(n) {
       for (let i = 0; i < 2; i++) { q.push({ type: k, at, edge: edge() }); at += 1.4; budget -= t.cost; }
     }
   }
-  const gap = Math.max(0.5, 1 - n * 0.03);
+  const gap = Math.max(0.5, 1 - n * 0.03) / DENSITY;
   while (budget > 0) {
     let k = pickWeighted(pool.map(([key, t]) => [key, t.weight]));
     if (TYPES[k].cost > budget) k = 'drone';

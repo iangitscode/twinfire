@@ -120,6 +120,41 @@ function drawWorld(ctx, g) {
     ctx.restore();
   }
 
+  // Soul Tether: a faint permanent link
+  if (g.m.tether && g.link <= 0) {
+    const [a, b] = g.ships;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.28 + 0.12 * Math.sin(g.t * 6);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.lineDashOffset = -g.t * 40;
+    line(ctx, a.x, a.y, b.x, b.y);
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // Chain Spark zaps
+  if (g.zaps.length) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = '#9fe8ff';
+    for (const z of g.zaps) {
+      ctx.globalAlpha = Math.min(1, z.t / 0.1);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(z.x, z.y);
+      for (let k = 1; k < 5; k++) {
+        const t = k / 5;
+        ctx.lineTo(z.x + (z.x2 - z.x) * t + (Math.random() - 0.5) * 12, z.y + (z.y2 - z.y) * t + (Math.random() - 0.5) * 12);
+      }
+      ctx.lineTo(z.x2, z.y2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   // Link beam
   if (g.link > 0) {
     const [a, b] = g.ships;
@@ -477,7 +512,7 @@ function drawFooter(ctx, g, L, input, i, hud) {
   // Ability buttons with cooldown sweep
   for (const b of f.buttons) {
     const cd = b.key === 'dash' ? s.dashCd : s.novaCd;
-    const max = b.key === 'dash' ? DASH_CD : NOVA_CD;
+    const max = b.key === 'dash' ? s.dashMax || DASH_CD : s.novaMax || NOVA_CD;
     const ready = cd <= 0;
     const pressed = input.press[i][b.key] || 0;
     ctx.beginPath();

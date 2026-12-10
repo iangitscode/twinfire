@@ -37,7 +37,7 @@ html, body {
 
 #ui { position: fixed; inset: 0; pointer-events: none; }
 .screen { position: absolute; inset: 0; pointer-events: auto; background: rgba(5, 8, 22, 0.5); }
-#scr-pause, #scr-over { background: rgba(5, 8, 22, 0.8); }
+#scr-pause, #scr-over, #scr-draft { background: rgba(5, 8, 22, 0.82); }
 [hidden] { display: none !important; }
 
 /* A side panel covers one player's half of the screen and is rotated to face them. */
@@ -152,3 +152,43 @@ button:focus-visible { outline: 2px solid var(--pc, var(--p1)); outline-offset: 
 @container (min-width: 640px) {
   .cards { grid-template-columns: 1fr 1fr; }
 }
+
+/* Upgrade draft: three cards per player, facing them. */
+.side.draft { gap: 8px; padding-top: 12px; }
+.draft h2 { font-size: 26px; }
+.dsub { color: var(--mute); font-size: 13px; }
+.hand { display: grid; gap: 8px; width: min(100%, 460px); }
+.pick {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 8px 12px;
+  min-height: 0;
+  border: 2px solid color-mix(in srgb, var(--rc) 70%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 14%, #0b1230), #0b1230 70%);
+  transition: opacity 0.15s, transform 0.15s;
+}
+.pick canvas { width: 52px; height: 52px; }
+.ptxt { display: grid; gap: 2px; }
+.pname { font: 700 17px/1.15 var(--display); color: #ffffff; }
+.pmeta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font: 500 11.5px/1.2 system-ui, sans-serif; color: var(--mute); }
+.pdesc { font: 400 13.5px/1.3 system-ui, sans-serif; color: #d6ddf7; }
+.pcost { font: 600 13px/1.3 system-ui, sans-serif; color: #ff6b85; }
+.scope { font: 700 10.5px/1 var(--display); text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 6px; border-radius: 6px; }
+.scope.you { color: #06101e; background: var(--sc); }
+.scope.team { color: #06101e; background: #ffffff; }
+.pick.chosen { border-color: var(--pc); box-shadow: 0 0 0 2px var(--pc), 0 0 18px color-mix(in srgb, var(--pc) 40%, transparent); }
+.pick.dim { opacity: 0.4; }
+@media (min-width: 720px) and (min-height: 720px) {
+  .pick canvas { width: 64px; height: 64px; }
+  .pick { grid-template-columns: 64px 1fr; padding: 10px 14px; }
+}
+
+/* Pause screen: cards held */
+.owned { display: grid; gap: 4px; max-width: 460px; }
+.olabel { font: 600 12px/1.2 var(--display); color: var(--mute); text-transform: uppercase; letter-spacing: 0.06em; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px 6px; justify-content: center; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font: 600 12px/1 var(--display); color: #d6ddf7; background: #0c1430; border: 1px solid #18224a; border-radius: 999px; padding: 2px 8px 2px 2px; }
+.chip canvas { width: 22px; height: 22px; }
