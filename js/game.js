@@ -489,7 +489,7 @@ export class Game {
       kinds.forEach((k, n) => k && this.drop(e.x + Math.cos(n * 2.1) * 26, e.y + Math.sin(n * 2.1) * 26, k));
     } else {
       this.sound('boom');
-      if (!this.demo && Math.random() < T.drop * this.m.drop) {
+      if (!this.demo && Math.random() < T.drop * this.m.drop * 1.1) {
         const k = this.rollDrop();
         if (k) this.drop(e.x, e.y, k);
       }
@@ -727,7 +727,7 @@ export class Game {
   rollDrop() {
     const r = Math.random();
     if (r < 0.13 && this.lives < this.maxLives) return 'heart';
-    if (r < 0.38) {
+    if (r < 0.4175) { // 0.13 + 0.2875: permanent upgrades
       const p = this.randPerm();
       if (p) return p;
     }
@@ -735,8 +735,7 @@ export class Game {
   }
 
   randPerm() {
-    const opts = PERM_KINDS.filter((k) => this.ships.some((s) => s.perm[k] < POWERUPS[k].max));
-    return opts.length ? opts[Math.floor(Math.random() * opts.length)] : null;
+    return PERM_KINDS[Math.floor(Math.random() * PERM_KINDS.length)];
   }
 
   drop(x, y, kind) {
@@ -779,12 +778,9 @@ export class Game {
       label = 'Glass Cannon  +100';
     } else if (P.cls === 'temp') {
       s.temp[p.kind] = Math.max(s.temp[p.kind], P.dur * s.m.buffDur);
-    } else if (s.perm[p.kind] >= P.max) {
-      this.score += 100;
-      label = `${P.name} maxed  +100`;
     } else {
       s.perm[p.kind]++;
-      label = `${P.name} ${s.perm[p.kind]}/${P.max}`;
+      label = `${P.name} lv ${s.perm[p.kind]}`;
     }
     if (P.cls === 'shared') {
       this.text(s.x, s.y, label, P.color, 0, 1.4, 15);

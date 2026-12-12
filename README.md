@@ -57,6 +57,6 @@ Most balance numbers sit near the top of each definition:
 - Enemy stats (`hp`, `score`, `minWave`, `weight`, `drop`): `TYPES` in `js/enemies.js`
 - Wave size: `budget` in `buildWave`
 - Ability cooldowns and lives: constants at the top of `js/game.js`
-- Power-up durations and caps: `js/powerups.js`
+- Power-up durations and effects: `js/powerups.js`
 - Wave density: `DENSITY` in `js/enemies.js`
 - Upgrade cards (effects, stack limits, rarity odds): `CARDS` and `RARITY` in `js/cards.js`

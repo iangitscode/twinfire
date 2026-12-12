@@ -15,7 +15,7 @@
 //   cost    (cursed only) the catch, shown in red
 //   can(g)  optional extra condition for it to be offered
 
-import { PERM_KINDS, POWERUPS } from './powerups.js';
+import { PERM_KINDS } from './powerups.js';
 
 export const RARITY = {
   common: { label: 'Common', color: '#8a96c0', weight: 10 },
@@ -93,8 +93,7 @@ export const CARDS = {
   arsenal: {
     name: 'Arsenal', cat: 'gun', scope: 'you', rarity: 'epic', icon: 'arsenal', color: '#ffd84a', max: 2,
     desc: '+1 level to each permanent upgrade (Fire rate, Damage, Thrusters, Barrel).',
-    can: (g, s) => PERM_KINDS.some((k) => s.perm[k] < POWERUPS[k].max),
-    apply: (g, s) => { for (const k of PERM_KINDS) s.perm[k] = Math.min(POWERUPS[k].max, s.perm[k] + 1); },
+    apply: (g, s) => { for (const k of PERM_KINDS) s.perm[k]++; },
   },
   giantslayer: {
     name: 'Giant Slayer', cat: 'gun', scope: 'team', rarity: 'common', icon: 'crown', color: '#ff3df0', max: 3,
