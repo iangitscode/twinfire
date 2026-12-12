@@ -520,6 +520,12 @@ export const bossFor = (n) => BOSS_ORDER[(Math.floor(n / 5) - 1) % BOSS_ORDER.le
 // spawn gaps shrink by the same factor so waves get busier, not longer.
 export const DENSITY = 2;
 
+// Past wave LATE_WAVE, enemy count and health grow by a few percent per wave,
+// compounding: about 1.3x/1.2x by wave 25, 1.8x/1.5x by 30, 3.2x/2.4x by 40.
+export const LATE_WAVE = 20;
+export const lateCount = (n) => 1.06 ** Math.max(0, n - LATE_WAVE);
+export const lateHp = (n) => 1.045 ** Math.max(0, n - LATE_WAVE);
+
 // scale (solo games) shrinks the enemy count; pacing between spawns stays the same.
 export function buildWave(n, scale = 1) {
   const q = [];
@@ -531,11 +537,11 @@ export function buildWave(n, scale = 1) {
     if (boss === 'gemini') q.push({ type: boss, at: 2.4, edge: 1 - side });
     // Bosses that summon their own minions get fewer escorts.
     const summons = boss === 'brood' || boss === 'overseer';
-    const escorts = Math.round(scale * DENSITY * ((summons ? 1 : 2) + Math.floor(n / 5) * (summons ? 1 : 2)));
+    const escorts = Math.round(lateCount(n) * scale * DENSITY * ((summons ? 1 : 2) + Math.floor(n / 5) * (summons ? 1 : 2)));
     for (let i = 0; i < escorts; i++) q.push({ type: i % 3 === 2 && n >= 10 ? 'spitter' : 'drone', at: 6 + (i * 2.2) / DENSITY, edge: edge() });
     return q.sort((a, b) => a.at - b.at);
   }
-  let budget = Math.round((5 + n * 3.2) * DENSITY * scale);
+  let budget = Math.round((5 + n * 3.2) * DENSITY * scale * lateCount(n));
   const pool = Object.entries(TYPES).filter(([, t]) => t.weight && t.minWave <= n);
   // New arrivals show up first, so players meet them one at a time.
   for (const [k, t] of pool) {

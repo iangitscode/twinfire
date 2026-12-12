@@ -12,10 +12,11 @@
 //   color   icon colour
 //   max     how many times it can be taken (personal cards: per ship)
 //   desc    what it does, in one short line with concrete numbers
+//   soloDesc optional wording for single-player games (no "both ships")
 //   cost    (cursed only) the catch, shown in red
 //   can(g)  optional extra condition for it to be offered
 
-import { PERM_KINDS } from './powerups.js';
+import { PERM_KINDS, POWERUPS } from './powerups.js';
 
 export const RARITY = {
   common: { label: 'Common', color: '#8a96c0', weight: 10 },
@@ -93,11 +94,12 @@ export const CARDS = {
   arsenal: {
     name: 'Arsenal', cat: 'gun', scope: 'you', rarity: 'epic', icon: 'arsenal', color: '#ffd84a', max: 2,
     desc: '+1 level to each permanent upgrade (Fire rate, Damage, Thrusters, Barrel).',
-    apply: (g, s) => { for (const k of PERM_KINDS) s.perm[k]++; },
+    can: (g, s) => PERM_KINDS.some((k) => s.perm[k] < POWERUPS[k].max),
+    apply: (g, s) => { for (const k of PERM_KINDS) s.perm[k] = Math.min(POWERUPS[k].max, s.perm[k] + 1); },
   },
   giantslayer: {
     name: 'Giant Slayer', cat: 'gun', scope: 'team', rarity: 'common', icon: 'crown', color: '#ff3df0', max: 3,
-    desc: 'Both ships deal +35% damage to bosses.',
+    desc: 'Both ships deal +35% damage to bosses.', soloDesc: 'Deal +35% damage to bosses.',
     apply: (g) => { g.m.boss *= 1.35; },
   },
 
@@ -210,13 +212,13 @@ export const CARDS = {
   /* ---------- cursed: strong upside, real downside ---------- */
   bloodpact: {
     name: 'Blood Pact', cat: 'risk', scope: 'team', rarity: 'cursed', icon: 'blood', color: '#ff4060', max: 2,
-    desc: 'Both ships deal +40% damage.', cost: 'Lose 1 life now.',
+    desc: 'Both ships deal +40% damage.', soloDesc: 'Deal +40% damage.', cost: 'Lose 1 life now.',
     can: (g) => g.lives > 1,
     apply: (g) => { g.lives--; for (const s of g.ships) s.m.dmg *= 1.4; },
   },
   overclock: {
     name: 'Overclock', cat: 'risk', scope: 'team', rarity: 'cursed', icon: 'gauge', color: '#ff4060', max: 2,
-    desc: 'Both ships fire 30% faster.', cost: 'Enemies move and attack 12% faster.',
+    desc: 'Both ships fire 30% faster.', soloDesc: 'Fire 30% faster.', cost: 'Enemies move and attack 12% faster.',
     apply: (g) => { for (const s of g.ships) s.m.rate *= 1.3; g.m.espd *= 1.12; },
   },
   highstakes: {

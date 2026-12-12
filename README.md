@@ -57,8 +57,8 @@ The arena is always the strip between the two players' control panels:
 Most balance numbers sit near the top of each definition:
 
 - Enemy stats (`hp`, `score`, `minWave`, `weight`, `drop`): `TYPES` in `js/enemies.js`
-- Wave size: `budget` in `buildWave`
+- Wave size: `budget` in `buildWave`; late-wave growth in enemy count and health: `LATE_WAVE`, `lateCount`, `lateHp` in `js/enemies.js`
 - Ability cooldowns and lives: constants at the top of `js/game.js`
-- Power-up durations and effects: `js/powerups.js`
+- Power-up durations, effects and level caps: `js/powerups.js`
 - Wave density: `DENSITY` in `js/enemies.js`
 - Upgrade cards (effects, stack limits, rarity odds): `CARDS` and `RARITY` in `js/cards.js`

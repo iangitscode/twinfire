@@ -263,6 +263,8 @@ function drawCardIcon(cv, id) {
   glyph(g, C.icon, 12, C.color);
 }
 
+const cardDesc = (C) => (game.solo && C.soloDesc) || C.desc;
+
 function scopeChip(C, p) {
   if (game.solo) return '';
   return C.scope === 'team'
@@ -280,7 +282,7 @@ function cardHTML(id, p, s) {
       <span class="ptxt">
         <span class="pname">${C.name}</span>
         <span class="pmeta">${scopeChip(C, p)}<span>${R.label} · ${CATEGORY[C.cat]}${lvl}</span></span>
-        <span class="pdesc">${C.desc}</span>
+        <span class="pdesc">${cardDesc(C)}</span>
         ${C.cost ? `<span class="pcost">Catch: ${C.cost}</span>` : ''}
       </span>
     </button>`;
@@ -352,7 +354,7 @@ function fillOwned() {
       const n = {};
       for (const id of ids) n[id] = (n[id] || 0) + 1;
       return Object.entries(n).map(([id, k]) =>
-        `<span class="chip" title="${CARDS[id].desc}"><canvas data-icon="${id}" width="48" height="48"></canvas>${CARDS[id].name}${k > 1 ? ` ×${k}` : ''}</span>`).join('');
+        `<span class="chip" title="${cardDesc(CARDS[id])}"><canvas data-icon="${id}" width="48" height="48"></canvas>${CARDS[id].name}${k > 1 ? ` ×${k}` : ''}</span>`).join('');
     };
     el.innerHTML = !you.length && !team.length ? '' : `
       ${you.length ? `<p class="olabel">Your cards</p><div class="chips">${chips(you)}</div>` : ''}

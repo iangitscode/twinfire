@@ -1,5 +1,5 @@
 // Game simulation. World units: the short side of the arena is 400 units.
-import { TYPES, DENSITY, buildWave, bossFor } from './enemies.js';
+import { TYPES, DENSITY, buildWave, bossFor, lateCount, lateHp } from './enemies.js';
 import { POWERUPS, PERM_KINDS } from './powerups.js';
 import { PCOL } from './sprites.js';
 import { shipMods, teamMods, dealHands, applyCard } from './cards.js';
@@ -145,8 +145,9 @@ export class Game {
       ang: Math.atan2(this.VH / 2 - y, this.VW / 2 - x),
     };
     T.init?.(e, this);
-    e.hp *= this.m.ehp;
-    e.maxHp *= this.m.ehp;
+    const hpMul = this.m.ehp * (this.demo ? 1 : lateHp(this.wave));
+    e.hp *= hpMul;
+    e.maxHp *= hpMul;
     this.enemies.push(e);
     return e;
   }
@@ -206,7 +207,7 @@ export class Game {
     }
     if (this.dying) return;
     if (this.queue.length) {
-      const cap = Math.round(Math.min(40, (7 + this.wave) * (1 + DENSITY) / 2) * (this.solo ? SOLO_ENEMIES : 1));
+      const cap = Math.round(Math.min(Math.min(70, 40 * lateCount(this.wave)), (7 + this.wave) * (1 + DENSITY) / 2) * (this.solo ? SOLO_ENEMIES : 1));
       if (this.enemies.length < cap) this.qt += dt;
       while (this.queue.length && this.queue[0].at <= this.qt && this.enemies.length < cap) {
         const q = this.queue.shift();
@@ -742,8 +743,19 @@ export class Game {
     return pickWeighted(opts);
   }
 
+  // A permanent upgrade some ship can still take. Solo games fall back to any
+  // kind once all are maxed (collecting a maxed upgrade scores instead).
   randPerm() {
-    return PERM_KINDS[Math.floor(Math.random() * PERM_KINDS.length)];
+    let opts = PERM_KINDS.filter((k) => this.ships.some((s) => s.perm[k] < POWERUPS[k].max));
+    if (!opts.length && this.solo) opts = PERM_KINDS;
+    return opts.length ? opts[Math.floor(Math.random() * opts.length)] : null;
+  }
+
+  // In co-op a ship already at the max level of an upgrade can't take it,
+  // leaving it for the partner.
+  canTake(s, kind) {
+    const P = POWERUPS[kind];
+    return this.solo || P.cls !== 'perm' || s.perm[kind] < P.max;
   }
 
   drop(x, y, kind) {
@@ -754,10 +766,13 @@ export class Game {
     for (const p of this.pickups) {
       p.t += dt;
       if (p.t > p.life) { p.dead = true; continue; }
-      const s = this.nearestShip(p.x, p.y);
-      const d = Math.hypot(s.x - p.x, s.y - p.y);
-      if (d < s.r + 13) { this.collect(p, s); p.dead = true; continue; }
-      if (d < (this.m.magnet ? 165 : 55)) {
+      let s = null, d = Infinity;
+      for (const o of this.ships) {
+        const od = Math.hypot(o.x - p.x, o.y - p.y);
+        if (od < d && this.canTake(o, p.kind)) { s = o; d = od; }
+      }
+      if (s && d < s.r + 13) { this.collect(p, s); p.dead = true; continue; }
+      if (s && d < (this.m.magnet ? 165 : 55)) {
         const pull = this.m.magnet ? 260 : 170;
         p.x += ((s.x - p.x) / d) * pull * dt;
         p.y += ((s.y - p.y) / d) * pull * dt;
@@ -786,6 +801,9 @@ export class Game {
       label = 'Glass Cannon  +100';
     } else if (P.cls === 'temp') {
       s.temp[p.kind] = Math.max(s.temp[p.kind], P.dur * s.m.buffDur);
+    } else if (s.perm[p.kind] >= P.max) { // solo only: co-op ships can't take a maxed upgrade
+      this.score += 100;
+      label = `${P.name} lv ${P.max}  +100`;
     } else {
       s.perm[p.kind]++;
       label = `${P.name} lv ${s.perm[p.kind]}`;
