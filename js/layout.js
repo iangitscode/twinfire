@@ -13,7 +13,8 @@ export function readSafeArea() {
   };
 }
 
-export function computeLayout(L, W, H, sa) {
+// solo: only player 1 has a strip; the far end shrinks to its safe-area gap.
+export function computeLayout(L, W, H, sa, solo = false) {
   L.W = W;
   L.H = H;
   L.dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -28,7 +29,7 @@ export function computeLayout(L, W, H, sa) {
   const guard = matchMedia('(pointer: coarse)').matches ? 24 : 0;
   const in1 = Math.max(guard, Math.min(land ? sa.l : sa.b, 22));
   const in2 = Math.max(guard, Math.min(land ? sa.r : sa.t, 22));
-  const F1 = base + in1, F2 = base + in2;
+  const F1 = base + in1, F2 = solo ? in2 : base + in2;
   let f1, f2;
   if (!land) {
     f1 = { ox: 0, oy: H - F1, ux: 1, uy: 0, vx: 0, vy: 1, Lw: W, Lh: F1, inset: in1 };
@@ -42,7 +43,7 @@ export function computeLayout(L, W, H, sa) {
     L.depth = W;
   }
   for (const f of [f1, f2]) {
-    f.hud = 30;
+    f.hud = Math.min(30, f.Lh);
     const ch = f.Lh - f.inset - f.hud;
     f.jr = clamp(ch * 0.4, 34, 64);
     f.br = clamp(ch * 0.27, 22, 36);

@@ -13,6 +13,7 @@ export class Input {
     this.L = getLayout;
     this.h = handlers;
     this.enabled = false;
+    this.players = 2; // 1 in solo: player 2's strip is gone
     this.sticks = [this.blank(), this.blank()];
     this.side = [0, 0]; // which side of the strip each player last used the joystick on
     this.press = [{}, {}]; // flash timers for button feedback
@@ -39,7 +40,7 @@ export class Input {
     e.preventDefault();
     if (!this.enabled) return;
     const L = this.L();
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.players; i++) {
       const f = L.frames[i];
       const l = toLocal(f, e.clientX, e.clientY);
       // Buttons first: they reach a little past the strip into the playfield.
@@ -111,7 +112,7 @@ export class Input {
     if (isDown) this.keys.add(e.code);
     else this.keys.delete(e.code);
     if (!isDown || !this.enabled) return;
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.players; i++) {
       if (e.code === KEYS[i].dash) { this.press[i].dash = 0.25; this.h.ability(i, 'dash'); }
       if (e.code === KEYS[i].nova) { this.press[i].nova = 0.25; this.h.ability(i, 'nova'); }
     }
@@ -124,7 +125,7 @@ export class Input {
   // Joystick vectors converted into world (screen-axis) directions.
   worldJoys() {
     const L = this.L();
-    return [0, 1].map((i) => {
+    return (this.players === 1 ? [0] : [0, 1]).map((i) => {
       const f = L.frames[i], st = this.sticks[i], K = KEYS[i];
       let x = st.x * f.ux + st.y * f.vx;
       let y = st.x * f.uy + st.y * f.vy;

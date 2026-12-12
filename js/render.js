@@ -66,7 +66,7 @@ export function render(ctx, g, L, input, hud) {
   ctx.restore();
 
   drawTexts(ctx, g, L);
-  for (let i = 0; i < 2; i++) drawFooter(ctx, g, L, input, i, hud);
+  for (let i = 0; i < (L.solo ? 1 : 2); i++) drawFooter(ctx, g, L, input, i, hud);
 }
 
 function line(ctx, x1, y1, x2, y2) {
@@ -448,7 +448,7 @@ function drawTexts(ctx, g, L) {
     const a = Math.min(1, b.t / 0.3, (b.life - b.t) / 0.4);
     const cx = pf.x + pf.w / 2, cy = pf.y + pf.h / 2;
     const reach = (L.land ? pf.w : pf.h) * 0.2;
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (L.solo ? 1 : 2); i++) {
       const f = L.frames[i];
       const x = cx + f.vx * reach, y = cy + f.vy * reach;
       faceText(ctx, L, i, x, y, b.title, 34, '#ffffff', a, -10);

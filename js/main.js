@@ -12,11 +12,11 @@ const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const ui = document.getElementById('ui');
 const guide = document.getElementById('guide');
-const L = {};
+const L = { solo: false };
 const game = new Game();
 let mode = 'title'; // title | play | pause | draft | over
 let ready = [false, false];
-let best = loadBest();
+const best = { duo: loadBest('twinfire.best'), solo: loadBest('twinfire.best.solo') };
 
 const input = new Input(cv, () => L, {
   pause: () => pause(),
@@ -31,6 +31,7 @@ const TITLE_SIDE = (p) => `
     <p class="tag">Two ships. One shared fight.</p>
     <button class="big" data-act="ready" data-ready>Player ${p + 1} ready</button>
     <p class="status" data-status></p>
+    ${p === 0 ? '<button data-act="solo">Play solo</button>' : ''}
     <div class="row">
       <button data-act="guide">How to play</button>
       <button data-act="sound" data-sound></button>
@@ -56,7 +57,7 @@ const PAUSE_SIDE = (p) => `
 const DRAFT_SIDE = (p) => `
   <div class="side p${p} draft" data-p="${p}">
     <h2>Boss down!</h2>
-    <p class="dsub">Keep one card. Your partner picks their own.</p>
+    <p class="dsub" data-dsub></p>
     <div class="hand" data-hand></div>
     <p class="status" data-dstatus></p>
   </div>`;
@@ -128,8 +129,12 @@ function refreshUI() {
   });
   // iPhone Safari has no fullscreen API for pages; point to the home-screen app instead.
   ui.querySelectorAll('[data-fstip]').forEach((p) => (p.hidden = fsSupported || installed));
+  const fmt = (b) => `${b.score.toLocaleString()} · wave ${b.wave}`;
   ui.querySelectorAll('[data-best]').forEach((el) => {
-    el.textContent = best.score ? `Best: ${best.score.toLocaleString()} · wave ${best.wave}` : 'No high score yet';
+    const lines = [];
+    if (best.duo.score) lines.push(`Best: ${fmt(best.duo)}`);
+    if (best.solo.score) lines.push(`Solo best: ${fmt(best.solo)}`);
+    el.textContent = lines.join('  ·  ') || 'No high score yet';
   });
   ui.querySelectorAll('.side').forEach((side) => {
     const p = +side.dataset.p;
@@ -139,6 +144,7 @@ function refreshUI() {
     btn.classList.toggle('on', ready[p]);
     const label = mode === 'over' ? 'Play again' : `Player ${p + 1} ready`;
     btn.textContent = ready[p] ? 'Ready ✓' : label;
+    if (mode === 'over' && game.solo) { status.textContent = ''; return; }
     status.textContent = ready[p] ? `Waiting for player ${2 - p}…` : ready[1 - p] ? `Player ${2 - p} is ready. Tap when you are.` : 'Both players tap to start';
   });
 }
@@ -148,7 +154,8 @@ function refreshUI() {
 const GAME_URL = 'https://iangitscode.github.io/twinfire/';
 
 function shareText() {
-  return `🚀 We scored ${game.score.toLocaleString()} on wave ${game.wave} in Twinfire! Can you beat us? 🎮\n${GAME_URL}`;
+  const who = game.solo ? ['I', 'me'] : ['We', 'us'];
+  return `🚀 ${who[0]} scored ${game.score.toLocaleString()} on wave ${game.wave} in Twinfire! Can you beat ${who[1]}? 🎮\n${GAME_URL}`;
 }
 
 async function copyText(text) {
@@ -181,9 +188,12 @@ async function shareScore(btn) {
 function fillGameOver() {
   ui.querySelectorAll('#scr-over .side').forEach((side) => {
     const p = +side.dataset.p;
-    const me = game.ships[p].kills, them = game.ships[1 - p].kills;
+    if (p >= game.ships.length) return;
+    const me = game.ships[p].kills, them = game.ships[1 - p]?.kills;
     side.querySelector('[data-score]').innerHTML = `${game.score.toLocaleString()}${game.newBest ? '<span class="nb">New best</span>' : ''}`;
-    side.querySelector('[data-sum]').textContent = `Reached wave ${game.wave}. You destroyed ${me}, your partner ${them}.`;
+    side.querySelector('[data-sum]').textContent = game.solo
+      ? `Reached wave ${game.wave}. You destroyed ${me}.`
+      : `Reached wave ${game.wave}. You destroyed ${me}, your partner ${them}.`;
   });
 }
 
@@ -193,7 +203,10 @@ ui.addEventListener('click', (e) => {
   if (!b) return;
   const p = +b.closest('[data-p]').dataset.p;
   const act = b.dataset.act;
-  if (act === 'ready') {
+  if (act === 'solo' || (act === 'ready' && mode === 'over' && game.solo)) {
+    sfx('pop');
+    start(true);
+  } else if (act === 'ready') {
     ready[p] = !ready[p];
     sfx('pop');
     if (ready[0] && ready[1]) start();
@@ -204,13 +217,23 @@ ui.addEventListener('click', (e) => {
   else if (act === 'share') shareScore(b);
   else if (act === 'resume') setMode('play');
   else if (act === 'pick') pickCard(p, b.dataset.card);
-  else if (act === 'quit') { game.reset(true); setMode('title'); }
+  else if (act === 'quit') { setSolo(false); game.reset(true); setMode('title'); }
 });
 
-function start() {
+function start(solo = false) {
   autoFullscreen();
-  game.reset(false);
+  setSolo(solo);
+  game.reset(false, solo);
   setMode('play');
+}
+
+// Solo hides player 2's strip and panels and gives player 1 the whole screen.
+function setSolo(on) {
+  if (L.solo === on) return;
+  L.solo = on;
+  input.players = on ? 1 : 2;
+  ui.querySelectorAll('.side.p1').forEach((el) => (el.hidden = on));
+  resize();
 }
 
 function pause() {
@@ -241,6 +264,7 @@ function drawCardIcon(cv, id) {
 }
 
 function scopeChip(C, p) {
+  if (game.solo) return '';
   return C.scope === 'team'
     ? '<span class="scope team">Both ships</span>'
     : `<span class="scope you" style="--sc:${PCOL[p]}">Your ship</span>`;
@@ -266,6 +290,8 @@ let draftTimer = 0;
 game.onDraft = () => {
   ui.querySelectorAll('#scr-draft .side').forEach((side) => {
     const p = +side.dataset.p;
+    if (p >= game.draft.hands.length) return;
+    side.querySelector('[data-dsub]').textContent = game.solo ? 'Keep one card.' : 'Keep one card. Your partner picks their own.';
     const hand = side.querySelector('[data-hand]');
     hand.innerHTML = game.draft.hands[p].map((id) => cardHTML(id, p, game.ships[p])).join('') || '<p class="status">No cards left for you.</p>';
     hand.querySelectorAll('canvas[data-icon]').forEach((c) => drawCardIcon(c, c.dataset.icon));
@@ -295,12 +321,15 @@ function refreshDraft() {
   if (!d) return;
   ui.querySelectorAll('#scr-draft .side').forEach((side) => {
     const p = +side.dataset.p, mine = d.picks[p], theirs = d.picks[1 - p];
+    if (p >= d.picks.length) return;
     side.querySelectorAll('.pick').forEach((b) => {
       b.classList.toggle('chosen', b.dataset.card === mine);
       b.classList.toggle('dim', !!mine && b.dataset.card !== mine);
     });
     let msg;
-    if (theirs) {
+    if (game.solo) {
+      msg = '';
+    } else if (theirs) {
       const C = CARDS[theirs];
       msg = `Player ${2 - p} took ${C.name}${C.scope === 'team' ? ', which helps you too' : ''}.`;
       if (!mine) msg += ' Your turn.';
@@ -315,7 +344,8 @@ function refreshDraft() {
 function fillOwned() {
   ui.querySelectorAll('#scr-pause .side').forEach((side) => {
     const p = +side.dataset.p, el = side.querySelector('[data-owned]');
-    const mine = game.ships[p].cards, theirs = game.ships[1 - p].cards;
+    if (p >= game.ships.length) return;
+    const mine = game.ships[p].cards, theirs = game.ships[1 - p]?.cards || [];
     const team = [...mine, ...theirs].filter((id) => CARDS[id].scope === 'team');
     const you = mine.filter((id) => CARDS[id].scope === 'you');
     const chips = (ids) => {
@@ -326,24 +356,25 @@ function fillOwned() {
     };
     el.innerHTML = !you.length && !team.length ? '' : `
       ${you.length ? `<p class="olabel">Your cards</p><div class="chips">${chips(you)}</div>` : ''}
-      ${team.length ? `<p class="olabel">Team cards</p><div class="chips">${chips(team)}</div>` : ''}`;
+      ${team.length ? `<p class="olabel">${game.solo ? 'Run cards' : 'Team cards'}</p><div class="chips">${chips(team)}</div>` : ''}`;
     el.querySelectorAll('canvas[data-icon]').forEach((c) => drawCardIcon(c, c.dataset.icon));
   });
 }
 
 game.onEnd = () => {
-  game.newBest = game.score > best.score;
+  const key = game.solo ? 'solo' : 'duo';
+  game.newBest = game.score > best[key].score;
   if (game.newBest) {
-    best = { score: game.score, wave: game.wave };
-    try { localStorage.setItem('twinfire.best', JSON.stringify(best)); } catch { /* ignore */ }
+    best[key] = { score: game.score, wave: game.wave };
+    try { localStorage.setItem(game.solo ? 'twinfire.best.solo' : 'twinfire.best', JSON.stringify(best[key])); } catch { /* ignore */ }
   }
   fillGameOver();
   setMode('over');
 };
 
-function loadBest() {
+function loadBest(key) {
   try {
-    const b = JSON.parse(localStorage.getItem('twinfire.best'));
+    const b = JSON.parse(localStorage.getItem(key));
     if (b && typeof b.score === 'number') return b;
   } catch { /* ignore */ }
   return { score: 0, wave: 0 };
@@ -451,13 +482,14 @@ function buildGuideCards() {
 function resize() {
   const wasLand = L.land;
   const W = window.innerWidth, H = window.innerHeight;
-  computeLayout(L, W, H, readSafeArea());
+  computeLayout(L, W, H, readSafeArea(), L.solo);
   cv.width = Math.round(W * L.dpr);
   cv.height = Math.round(H * L.dpr);
   game.setWorld(L.VW, L.VH, L.frames.map((f) => ({ u: [f.ux, f.uy], v: [f.vx, f.vy] })));
   buildBackground(L);
   const half = L.depth / 2;
-  ui.querySelectorAll('.side').forEach((el) => placePanel(el, L.frames[+el.dataset.p], half));
+  // In solo, player 1's panels reach across the whole screen.
+  ui.querySelectorAll('.side').forEach((el) => placePanel(el, L.frames[+el.dataset.p], L.solo ? L.depth : half));
   if (!guide.hidden) placePanel(guide, L.frames[guideFor], L.depth);
   if (wasLand !== undefined && wasLand !== L.land) {
     pause();
@@ -496,11 +528,11 @@ window.addEventListener('keydown', (e) => {
     const keys = [['Digit1', 'Digit2', 'Digit3'], ['Digit8', 'Digit9', 'Digit0']];
     keys.forEach((row, p) => {
       const k = row.indexOf(e.code);
-      if (k >= 0 && game.draft.hands[p][k]) pickCard(p, game.draft.hands[p][k]);
+      if (k >= 0 && game.draft.hands[p]?.[k]) pickCard(p, game.draft.hands[p][k]);
     });
   } else if (e.code === 'Enter' && (mode === 'title' || mode === 'over')) {
     unlockAudio();
-    start();
+    start(mode === 'over' && game.solo);
   }
 });
 

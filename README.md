@@ -2,6 +2,8 @@
 
 A co-op space shooter for two players on one phone. Lay the phone flat between you, face to face. Each player gets a joystick and two ability buttons on their own edge of the screen.
 
+Two players is the default. **Play solo** on player 1's side starts a one-ship game with the whole screen and 0.55× the enemies per wave.
+
 Plain JavaScript (ES modules), one canvas, no libraries, no build step. All sprites are drawn in code and all sounds are synthesized with WebAudio.
 
 ## Play locally

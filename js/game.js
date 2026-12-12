@@ -10,6 +10,8 @@ export const DASH_CD = 5;
 export const NOVA_CD = 16;
 export const START_LIVES = 5;
 export const MAX_LIVES = 9;
+// Solo games get this share of the enemies a two-player wave would have.
+export const SOLO_ENEMIES = 0.55;
 
 export class Game {
   constructor() {
@@ -18,6 +20,7 @@ export class Game {
     this.dirs = [{ u: [1, 0], v: [0, 1] }, { u: [-1, 0], v: [0, -1] }];
     this.onEnd = null;
     this.onDraft = null;
+    this.solo = false;
     this.reset(true);
   }
 
@@ -39,8 +42,10 @@ export class Game {
     this.VH = VH;
   }
 
-  reset(demo) {
+  // solo: one ship (player 1) and fewer enemies. Demos always show two ships.
+  reset(demo, solo = false) {
     this.demo = demo;
+    this.solo = !demo && solo;
     this.t = 0;
     this.score = 0;
     this.lives = START_LIVES;
@@ -66,7 +71,7 @@ export class Game {
     this.dying = 0;
     this.ended = false;
     this.demoT = 0;
-    this.ships = [0, 1].map((i) => this.makeShip(i));
+    this.ships = (this.solo ? [0] : [0, 1]).map((i) => this.makeShip(i));
     if (!demo) this.nextWave();
   }
 
@@ -173,7 +178,7 @@ export class Game {
   nextWave() {
     this.wave++;
     const n = this.wave;
-    this.queue = buildWave(n);
+    this.queue = buildWave(n, this.solo ? SOLO_ENEMIES : 1);
     this.qt = 0;
     let sub = '';
     if (n === 1) sub = 'Drag to fly. Your ship fires on its own.';
@@ -201,7 +206,7 @@ export class Game {
     }
     if (this.dying) return;
     if (this.queue.length) {
-      const cap = Math.min(40, Math.round((7 + this.wave) * (1 + DENSITY) / 2));
+      const cap = Math.round(Math.min(40, (7 + this.wave) * (1 + DENSITY) / 2) * (this.solo ? SOLO_ENEMIES : 1));
       if (this.enemies.length < cap) this.qt += dt;
       while (this.queue.length && this.queue[0].at <= this.qt && this.enemies.length < cap) {
         const q = this.queue.shift();
@@ -223,8 +228,9 @@ export class Game {
   /* ---------- upgrade cards ---------- */
 
   startDraft() {
-    this.draft = { hands: dealHands(this), picks: [null, null] };
-    if (!this.draft.hands[0].length && !this.draft.hands[1].length) { this.draft = null; this.nextWave(); return; }
+    const hands = dealHands(this);
+    this.draft = { hands, picks: hands.map(() => null) };
+    if (hands.every((h) => !h.length)) { this.draft = null; this.nextWave(); return; }
     this.onDraft?.();
   }
 
@@ -347,7 +353,7 @@ export class Game {
 
   // Wingmen card: both ships close together.
   wingmen() {
-    if (!this.m.buddy) return false;
+    if (!this.m.buddy || this.solo) return false;
     const [a, b] = this.ships;
     return (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < 130 * 130;
   }
@@ -408,7 +414,7 @@ export class Game {
 
   // Relay card: using an ability shortens the partner's cooldowns.
   relay(s) {
-    if (!this.m.relay) return;
+    if (!this.m.relay || this.solo) return;
     const o = this.ships[1 - s.i];
     o.dashCd = Math.max(0, o.dashCd - this.m.relay);
     o.novaCd = Math.max(0, o.novaCd - this.m.relay);
@@ -485,7 +491,7 @@ export class Game {
       this.shake = 18;
       buzz(220);
       this.eshots = [];
-      const kinds = [this.randPerm(), this.randPerm(), this.lives < this.maxLives ? 'heart' : 'link'];
+      const kinds = [this.randPerm(), this.randPerm(), this.lives < this.maxLives ? 'heart' : this.solo ? this.randPerm() : 'link'];
       kinds.forEach((k, n) => k && this.drop(e.x + Math.cos(n * 2.1) * 26, e.y + Math.sin(n * 2.1) * 26, k));
     } else {
       this.sound('boom');
@@ -704,7 +710,7 @@ export class Game {
 
   updLink(dt) {
     const full = this.link > 0;
-    if (!full && !this.m.tether) return;
+    if ((!full && !this.m.tether) || this.solo) return;
     this.link = Math.max(0, this.link - dt);
     const dps = 16 * this.m.linkDmg * (full ? 1 : 0.35);
     const [a, b] = this.ships;
@@ -731,7 +737,9 @@ export class Game {
       const p = this.randPerm();
       if (p) return p;
     }
-    return pickWeighted([['spread', 1], ['rapid', 1], ['pierce', 0.8], ['shield', 1], ['link', 0.6]]);
+    const opts = [['spread', 1], ['rapid', 1], ['pierce', 0.8], ['shield', 1]];
+    if (!this.solo) opts.push(['link', 0.6]); // the link beam needs two ships
+    return pickWeighted(opts);
   }
 
   randPerm() {
@@ -821,6 +829,7 @@ export class Game {
   }
 
   text(x, y, str, c, face, life, size) {
+    if (face >= this.ships.length) return; // no one sits at that end in solo
     this.texts.push({ x, y, str, c, face, life, size, t: 0 });
   }
 }

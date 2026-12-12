@@ -258,6 +258,7 @@ export function owned(g, s, id) {
 
 function available(g, s, id) {
   const C = CARDS[id];
+  if (g.solo && C.cat === 'team') return false; // teamwork cards need a partner
   return owned(g, s, id) < C.max && (!C.can || C.can(g, s));
 }
 
